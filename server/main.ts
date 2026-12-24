@@ -14,6 +14,7 @@ import { Practice } from "./practice.ts";
 import { Prover } from "./prover.ts";
 import { Provider } from "./provider.ts";
 import { Relay } from "./relay.ts";
+import { Resend } from "./resend.ts";
 import { Rounds } from "./rounds.ts";
 import { Sealer, toScVal } from "./seal.ts";
 import { Stellar } from "./stellar.ts";
@@ -30,6 +31,13 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
+};
+
+const JSON_HEADERS = {
+  "content-type": "application/json",
+  "cache-control": "no-store",
+  // Without this, nginx holds the lines back until there are more of them.
+  "x-accel-buffering": "no",
 };
 
 const env = process.env;
@@ -59,21 +67,33 @@ const relay = new Relay(
 );
 const practice = new Practice(provider, relay, deployment.payTo);
 const tries = new Limit(600, 600);
-/** Real email works once this is set. */
+/** Real email works once one of these is set up: our own domain, or a Gmail account. */
+const resend = env.RESEND_API_KEY
+  ? new Resend(env.RESEND_API_KEY, env.RESEND_WEBHOOK_SECRET ?? "", deployment.payTo)
+  : null;
 const mailbox = env.MAIL_PASSWORD ? new Mailbox(deployment.payTo, env.MAIL_PASSWORD) : null;
+const mailer = resend ?? mailbox;
+
+const take = (raw: Buffer) =>
+  relay
+    .handle(raw)
+    .then(({ messages }) => deliver(messages))
+    .catch((error) => console.error(error));
 
 async function deliver(messages: Message[]) {
   practice.deliver(messages.filter(({ to }) => practice.isOurs(to)));
   for (const message of messages.filter(({ to }) => !practice.isOurs(to))) {
-    await mailbox?.send(message).catch((error) => console.error(error));
+    await mailer?.send(message).catch((error) => console.error(error));
   }
 }
 
-const routes: Record<string, (request: IncomingMessage, url: URL) => Promise<unknown>> = {
+type Route = (request: IncomingMessage, url: URL, response: ServerResponse) => Promise<unknown>;
+
+const routes: Record<string, Route> = {
   "GET /api/overview": async () => ({
     ...rounds.overview(),
     payTo: deployment.payTo,
-    email: mailbox !== null,
+    email: mailer !== null,
     contracts: deployment.contracts,
     daySeconds: deployment.daySeconds,
     roundSeconds: deployment.roundSeconds,
@@ -82,9 +102,13 @@ const routes: Record<string, (request: IncomingMessage, url: URL) => Promise<unk
   "GET /api/practice": async (_, { searchParams: query }) =>
     practice.read(query.get("address") ?? "", Number(query.get("after"))),
 
-  "POST /api/practice": async (request) => {
+  /** Answers with a line for each step as it happens. The last line is the mailbox. */
+  "POST /api/practice": async (request, _, response) => {
     const { address, subject, after } = JSON.parse(await body(request));
-    await practice.write(String(address), String(subject));
+    await practice.write(String(address), String(subject), (step) => {
+      if (!response.headersSent) response.writeHead(200, JSON_HEADERS);
+      response.write(`${JSON.stringify({ step })}\n`);
+    });
     return practice.read(String(address), Number(after));
   },
 
@@ -100,13 +124,25 @@ const routes: Record<string, (request: IncomingMessage, url: URL) => Promise<unk
     }
     return { refused: await relay.refusalOf(letter) };
   },
+
+  /** Resend calls this when an email has arrived. */
+  "POST /api/resend": async (request) => {
+    const text = await body(request);
+    if (!resend?.isAuthentic(request.headers, text)) throw new Refusal("Not from Resend.");
+    const { type, data } = JSON.parse(text);
+    // It gets its answer right away, because the work takes a few seconds.
+    if (type === "email.received") {
+      resend.original(data.email_id).then(take).catch((error) => console.error(error));
+    }
+    return {};
+  },
 };
 
 createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
   const route = routes[`${request.method} ${url.pathname}`];
   try {
-    if (route) json(response, 200, await route(request, url));
+    if (route) json(response, 200, await route(request, url, response));
     else await file(response, url.pathname);
   } catch (error) {
     if (error instanceof Refusal) return json(response, 400, { error: error.message });
@@ -115,12 +151,7 @@ createServer(async (request, response) => {
   }
 }).listen(env.PORT ?? 3000, () => console.log(`http://localhost:${env.PORT ?? 3000}`));
 
-mailbox?.watch((headers) =>
-  relay
-    .handle(headers)
-    .then(({ messages }) => deliver(messages))
-    .catch((error) => console.error(error)),
-);
+mailbox?.watch(take);
 
 const checkIn = () => relay.checkIn().catch((error) => console.error(error));
 setInterval(checkIn, DAY);
@@ -146,7 +177,7 @@ async function body(request: IncomingMessage): Promise<string> {
 }
 
 function json(response: ServerResponse, status: number, data: unknown) {
-  response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  if (!response.headersSent) response.writeHead(status, JSON_HEADERS);
   // The only big numbers we have are amounts of money.
   const amounts = (_: string, value: unknown) =>
     typeof value === "bigint" ? dollars(value) : value;

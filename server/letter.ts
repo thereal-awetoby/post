@@ -29,8 +29,13 @@ export interface Order {
     | ["Confirm", Buffer];
 }
 
+/** How far an email has come: genuine, proven, and accepted by its account. */
+export type Step = "signed" | "sealed" | "checked";
+
 export interface Letter {
   readonly order: Order;
+  /** Told about each step, for whoever waits for the answer. */
+  report?: (step: Step) => void;
   /** What the ledger got to see. Only there after a sealed letter was used. */
   readonly sealed?: Sealed;
   /** What the sender's account takes in place of a signature. */

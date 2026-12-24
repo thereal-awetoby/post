@@ -2,6 +2,7 @@
 // What people write here is signed by our own test provider and then handled
 // exactly like real email.
 
+import type { Step } from "./letter.ts";
 import { Refusal } from "./limit.ts";
 import type { Message } from "./messages.ts";
 import type { Provider } from "./provider.ts";
@@ -43,14 +44,14 @@ export class Practice {
   }
 
   /** Sends an email from a practice address. The answers go to its mailbox. */
-  async write(from: string, subject: string) {
+  async write(from: string, subject: string, report?: (step: Step) => void) {
     if (!this.isGuest(from)) throw new Refusal("That isn't a practice address.");
     if (!subject.trim() || subject.length > 200 || !/^[ -~]*$/.test(subject)) {
       throw new Refusal("Write a subject of up to 200 plain letters.");
     }
     const raw = this.#provider.write(from, this.#payTo, subject);
     const [original] = raw.toString("latin1").replaceAll("\r\n", "\n").split("\n\n");
-    const { messages, sealed } = await this.#relay.handle(raw);
+    const { messages, sealed } = await this.#relay.handle(raw, report);
     // Practice emails never reach real inboxes, or anyone could use us for spam.
     this.deliver(messages.filter(({ to }) => to === from), { subject, original, sealed });
     this.deliver(messages.filter(({ to }) => to !== from && this.isOurs(to)));

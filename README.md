@@ -2,6 +2,8 @@
 
 A dollar savings account that lives in your email inbox, on Stellar.
 
+![Mercury on a column holds up a sealed letter, and a crowd looks up at it](web/art/hero.webp)
+
 You send an email, and the subject line is the instruction:
 
 ```
@@ -45,9 +47,9 @@ npm run deploy -- pay@post.test
 npm start
 ```
 
-Open http://localhost:3000. After your first payment, the page shows the email next to what went on
-the ledger, and lets you cheat: add a zero, change the sender, or use it twice. The answers come from
-the contract.
+Open http://localhost:3000. A letter shows how far each email has come: signed, sealed, checked, on
+the ledger. After your first payment, the page shows the email next to what went on the ledger, and
+lets you cheat: add a zero, change the sender, or use it twice. The answers come from the contract.
 
 ## Who it's for
 
@@ -265,18 +267,33 @@ The server has to be Linux with glibc 2.34 or later (Ubuntu 22.04, Debian 12) or
 memory (`--liftoff-only` in the start command is there to stay below that). `ACCOUNT_SECRET` in
 `.env` tells whose account is whose, so keep a copy of that file.
 
-Real email goes through a Gmail account that only Post uses:
+Real email needs an address: one on your own domain, or a Gmail account that only Post uses. The
+contracts only take emails that were sent to the address they were deployed with, so settle it before
+that. Without one, the practice inbox still works.
+
+**On your own domain or subdomain**, through [Resend](https://resend.com). The free plan carries 100
+emails a day, counting both ways.
+
+1. Add the domain there, switch on receiving, and put the DNS records that it lists on the domain.
+   A name with a CNAME record can't have others, so connect the site with an A record, or give the
+   mail a subdomain of its own.
+2. Add a webhook for `email.received` that points to `/api/resend` on your server.
+3. Put the API key and the webhook's secret in `.env`, as `RESEND_API_KEY` and
+   `RESEND_WEBHOOK_SECRET`, and start.
+
+**Through a Gmail account**
 
 1. Turn on 2-Step Verification for it and make an
    [app password](https://support.google.com/accounts/answer/185833).
 2. In Gmail's settings, add a filter for mail to this address: never send it to spam.
-3. Deploy with its address. The contracts only take emails that were sent there, so every copy of
-   them needs an address of its own.
-4. Add the app password to `.env` as `MAIL_PASSWORD`, and start.
-
-Without a password, the practice inbox still works.
+3. Put the app password in `.env` as `MAIL_PASSWORD`, and start.
 
 ## Credits
 
-The vault, the letters and the seal on the page are our own 3D renders. The fonts are Marcellus,
-Castoro Titling and Instrument Sans, all under the [Open Font License](web/font/LICENSE).
+The pictures on the page are 3D scenes of our own, with brush strokes added by a program. The people
+in them started from the [MakeHuman](https://github.com/makehumancommunity/mpfb2) body, which is
+public domain. The statues in the hall are scans of real ones: Athena and Penelope from
+[Three D Scans](https://threedscans.com), and Thorvaldsen's Dancing Girl and Maria Barjatinskaja by
+[Geoffrey Marchal](https://sketchfab.com/geoffreymarchal)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The typeface is Host Grotesk, under the
+[Open Font License](web/font/LICENSE).

@@ -1,40 +1,30 @@
 @font-face {
-  font-family: "Instrument Sans";
-  src: url("/font/instrument-sans.woff2") format("woff2");
-  font-weight: 400 700;
+  font-family: Sans;
+  src: url("/font/sans.woff2") format("woff2");
+  font-weight: 300 800;
   font-display: swap;
-}
-
-/* Drawn after the letters that the Romans cut in stone. Its zeros look like the
-   letter O, so the figures come from another typeface of the same kind. */
-@font-face {
-  font-family: Marcellus;
-  src: url("/font/marcellus.woff2") format("woff2");
-  font-display: swap;
-}
-
-@font-face {
-  font-family: Figures;
-  src: url("/font/castoro-titling.woff2") format("woff2");
-  font-display: swap;
-  unicode-range: U+25, U+2C, U+2E, U+30-39;
 }
 
 :root {
-  color-scheme: dark;
-  --night: #060d24;
-  --soft: #b9c6ec;
-  --line: rgb(170 192 255 / 0.22);
-  --gold: #f3c676;
-  --paper: #f5f3ec;
-  --ink: #0b1433;
-  --faded: #575e76;
-  --blue: #0b3fd1;
-  --red: #b3151c;
-  --alarm: #ff8a80;
-  --display: Figures, Marcellus, "Palatino Linotype", Palatino, serif;
-  --gap: clamp(2.5rem, 7vw, 7rem);
-  --edge: max(clamp(1.125rem, 4.5vw, 4rem), (100vw - 76rem) / 2);
+  --ink: #0a0a0b;
+  --faded: #62646c;
+  --hair: rgb(10 10 11 / 0.16);
+  --blue: #1546cf;
+  --red: #c22a1c;
+  --soft: rgb(255 255 255 / 0.66);
+  --faint: rgb(255 255 255 / 0.22);
+  --edge: clamp(1.25rem, 5vw, 5.5rem);
+  /** How wide the gold frames are. */
+  --band: clamp(1.625rem, 3.6vw, 3.625rem);
+  /** The painting, for when it can't move. */
+  --still: url("/art/hero.webp") 62% 100% / cover;
+}
+
+/* The corners of a frame are 1.4 bands long. In whole pixels, they leave no gaps. */
+@supports (width: round(1px, 1px)) {
+  :root {
+    --band: round(clamp(1.625rem, 3.6vw, 3.625rem), 5px);
+  }
 }
 
 * {
@@ -44,33 +34,41 @@
 
 html {
   scroll-behavior: smooth;
+  background: #000;
 }
 
 body {
   overflow-x: clip;
-  background: var(--night);
+  background: #000;
   color: #fff;
-  font: 400 1.0625rem/1.55 "Instrument Sans", system-ui, sans-serif;
+  font: 400 1.0625rem/1.5 Sans, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3 {
-  font-weight: 400;
-  line-height: 1.15;
-}
-
-h1,
-h2 {
-  font-family: var(--display);
-  letter-spacing: -0.015em;
+  font-weight: 500;
   text-wrap: balance;
 }
 
+/* Two lines at any size. */
+h1 {
+  width: 5.4em;
+  font-size: clamp(3.25rem, 7.6vw, 8.25rem);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+
 h2 {
-  font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.5rem);
-  line-height: 1.06;
+  font-size: clamp(2.125rem, 4vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
 }
 
 p {
@@ -89,13 +87,16 @@ a {
 }
 
 /* Only links inside a sentence need a line to be found. */
-p a {
-  text-decoration: underline 1px rgb(255 255 255 / 0.4);
-  text-underline-offset: 0.25em;
+p a,
+li a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
 a:hover {
-  color: var(--gold);
+  text-decoration-color: currentcolor;
 }
 
 [hidden] {
@@ -103,1233 +104,1525 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid currentcolor;
   outline-offset: 3px;
 }
 
-button,
-.button {
+button {
   border: 0;
   border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
 .button {
   display: inline-block;
-  padding: 0.75rem 1.375rem;
+  padding: 0.8em 1.25em;
   background: #fff;
   color: var(--ink);
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 0.2s;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 0.2s;
 }
 
 .button:hover {
-  background: var(--gold);
+  background: #d9e4ff;
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: default;
 }
 
-a.button {
-  color: var(--ink);
+/* ---- From the painting to the gallery */
+
+#stage {
+  --way: 105svh;
+  position: relative;
 }
 
-.second {
-  padding: calc(0.75rem - 1px) 1.375rem;
-  border: 1px solid var(--line);
-  transition: border-color 0.2s;
+#stage::after {
+  content: "";
+  display: block;
+  height: var(--way);
 }
 
-.second:hover:enabled {
-  border-color: currentColor;
+/* Links to the mailbox lead to the point where the page has stepped back. */
+#desk-top {
+  position: absolute;
+  top: var(--way);
 }
 
-/* Small buttons that fill something in. */
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
+#wall {
+  --out: 0;
+  --shift: -100vw;
+  --drop: 100vh;
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: clip;
 }
 
-.chips button {
-  padding: 0.5rem 0.9375rem;
-  border: 1px solid rgb(170 192 255 / 0.4);
-  text-align: left;
-  transition:
-    border-color 0.2s,
-    color 0.2s;
-}
-
-.chips button:hover:enabled {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-
-/* The scene stays where it is while the page moves over it. See scene.js. */
-
-#scene,
-#sky,
-#air,
-#flight {
-  position: fixed;
+/* One picture of a room, cut in nine: the corners keep their shape, so the room
+   fits any window. */
+#wall::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
   inset: 0;
+  border: 0 solid transparent;
+  border-image: url("/art/room.webp") 400 360 540 360 fill / calc(100vw / 6) 15vw 22.5vw stretch;
+  filter: brightness(calc(0.15 + 0.85 * var(--out)));
+  transform: scale(calc(1.35 - 0.35 * var(--out)));
+  transform-origin: 70% 40%;
+  will-change: transform, filter;
+}
+
+/* The marble floor reflects both pictures, and runs out into the black below. */
+#wall::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 16.4vw;
+  background:
+    linear-gradient(transparent 35%, #000),
+    radial-gradient(21vw 13vw at 33% 0, rgb(255 246 232 / 0.3), transparent),
+    radial-gradient(12vw 14vw at 74.5% 0, rgb(70 130 255 / 0.42), transparent);
+}
+
+#painting {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: 100lvh;
   pointer-events: none;
 }
 
-#scene {
-  z-index: -1;
-  overflow: hidden;
-  background: radial-gradient(circle, #183d92, #0c2463 30%, #071434 64%, var(--night));
-}
 
-#sky {
-  background-size: 5rem;
-}
-
-#flight {
-  z-index: 2;
-}
-
-#vault {
+.gilded::before,
+#gilt::before {
+  content: "";
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--vault, 125vw);
-  max-width: none;
-  height: auto;
-  translate: -50% -50%;
-  will-change: transform;
+  z-index: -1;
+  inset: calc(var(--band) * -0.96);
+  box-shadow: 0 calc(var(--band) * 0.5) var(--band) rgb(0 0 0 / 0.55),
+    0 calc(var(--band) * 1.4) calc(var(--band) * 2.6) rgb(0 0 0 / 0.5);
 }
 
-/* The opening. */
+/* The corners are longer than the frame is wide and reach over the picture. */
+.gilded::after,
+#gilt::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--band) * -1);
+  border: calc(var(--band) * 1.4) solid transparent;
+  border-image: url("/art/frame.webp") 322 round;
+  pointer-events: none;
+}
+
+#gilt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* For browsers that can't draw the painting. */
+.flat #gilt {
+  background: var(--still);
+}
 
 header {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   inset: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  padding: 1.125rem var(--edge);
+  padding: 1.375rem var(--edge);
+  font-size: 0.9375rem;
 }
 
+/* Keeps the menu readable on the carvings above the wall. */
 header::before {
+  content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 -3rem;
-  background: linear-gradient(rgb(6 13 36 / 0.7), transparent);
-  content: "";
-  pointer-events: none;
+  inset: 0 0 -1.5rem;
+  background: linear-gradient(rgb(0 0 0 / 0.72), transparent);
+  opacity: var(--out);
 }
 
 .brand {
-  font: 1.75rem/1 var(--display);
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.brand svg {
+  width: 1.32em;
+  fill: currentcolor;
+  fill-rule: evenodd;
 }
 
 nav {
   display: flex;
-  align-items: center;
-  gap: 2rem;
+  gap: 2.25rem;
 }
 
-nav .button {
-  padding: 0.5rem 1rem;
+nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.35em;
 }
 
-.opening {
-  display: grid;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: 6rem 1.25rem 5rem;
-  place-content: center;
-  justify-items: center;
-  text-align: center;
+header .button {
+  justify-self: end;
 }
 
-h1 {
-  max-width: 9.4em;
-  font-size: clamp(1.625rem, min(0.55rem + 7.3vw, 6.6vh), 3.75rem);
-  line-height: 1.04;
-}
-
-.opening > p {
-  max-width: 27rem;
-  margin-block: 1.25rem 1.75rem;
-  font-size: 1.125rem;
-  line-height: 1.45;
-}
-
-.opening #clock {
-  position: fixed;
-  z-index: -1;
+#opening {
+  position: absolute;
+  z-index: 1;
   top: 0;
   left: 0;
-  margin: 0;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 0.75rem rgb(6 13 36 / 0.9);
-  white-space: nowrap;
-}
-
-/* One sentence after the other, on the way up. */
-
-.statement {
-  height: 260vh;
-}
-
-.statement div {
-  position: sticky;
-  top: 0;
-  display: grid;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: 6rem 1.25rem;
-  place-content: center;
-}
-
-.statement p {
-  max-width: 21em;
-  font: clamp(1.625rem, 1rem + 2.6vw, 3rem) / 1.24 var(--display);
-  letter-spacing: -0.01em;
-  text-align: center;
-  text-wrap: pretty;
-}
-
-.statement span {
-  opacity: 0.2;
-  transition: opacity 0.35s;
-}
-
-.statement .lit {
-  opacity: 1;
-}
-
-/* The writing desk. */
-
-main,
-.proof,
-.reading {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: 3.5rem var(--gap);
-  padding: 7rem var(--edge);
-}
-
-main {
-  background: linear-gradient(transparent, rgb(6 13 36 / 0.78) 6rem, rgb(6 13 36 / 0.94) 22rem);
-}
-
-.title {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: 1rem;
-}
-
-.title p {
-  max-width: 46rem;
-  color: var(--soft);
-  font-size: 1.1875rem;
-  text-wrap: balance;
-}
-
-h3 {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 2.75rem;
-  padding-bottom: 0.625rem;
-  border-bottom: 1px solid var(--line);
-  font-size: 1.0625rem;
-  font-weight: 600;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: min(54vw, 50rem);
+  height: 100svh;
+  padding: 0 0 9svh var(--edge);
+  opacity: calc(1 - 3.4 * var(--out));
+  transform: translateY(calc(var(--out) * -16svh));
 }
 
-h3 span,
-h3 a {
-  color: var(--soft);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
+#opening p {
+  max-width: 27em;
+  margin: 1.75rem 0 2rem;
+  font-size: clamp(1.0625rem, 1.25vw, 1.25rem);
+  line-height: 1.42;
 }
+
+.hung #opening {
+  visibility: hidden;
+}
+
+#hang {
+  display: grid;
+  grid-template-columns: minmax(0, clamp(38rem, 42vw, 48rem)) clamp(17rem, 24vw, 27rem);
+  justify-content: center;
+  align-items: start;
+  gap: calc(var(--band) * 2 + clamp(1.5rem, 3.2vw, 3.5rem));
+  padding: calc(5.5rem + var(--band)) calc(var(--edge) + var(--band)) calc(12vw + var(--band));
+}
+
+#desk {
+  position: relative;
+  transform: translateX(var(--shift));
+  will-change: transform;
+}
+
+#plate {
+  opacity: calc((var(--out) - 0.8) * 5);
+}
+
+#wall:not(.hung) :is(#desk, #plate) {
+  pointer-events: none;
+}
+
+/* ---- The mailbox */
 
 .paper {
-  background: linear-gradient(115deg, #fbfaf5, var(--paper) 45%, #e9e6dc);
-  box-shadow: 0 1.75rem 3.5rem -0.5rem rgb(0 2 14 / 0.55);
+  min-height: clamp(22rem, 66svh, 42rem);
+  padding: clamp(1.25rem, 2.6vw, 2.25rem) clamp(1.125rem, 2.8vw, 2.5rem);
+  background: #fff;
+  box-shadow: inset 0 0.375rem 1rem rgb(40 14 4 / 0.34);
   color: var(--ink);
 }
 
-.paper :focus-visible {
-  outline-color: var(--blue);
-}
-
 #compose {
-  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
-#compose > :not(div) {
-  align-content: center;
-  padding: 1rem 1.375rem;
-}
-
-#compose output,
-#compose label:not([for="subject"]) {
-  border-bottom: 1px solid rgb(11 20 51 / 0.14);
-}
-
-/* A stamp with a perforated edge. */
-.postage {
-  position: absolute;
-  top: 0.875rem;
-  right: 1rem;
-  width: 72px;
-  height: 88px;
-  filter: drop-shadow(0 1px 1.5px rgb(11 20 51 / 0.45));
-  rotate: 2deg;
-}
-
-.postage span {
-  display: grid;
-  height: 100%;
-  padding-bottom: 0.4375rem;
-  border: 6px solid #fff;
-  background:
-    linear-gradient(transparent 60%, rgb(6 13 36 / 0.9) 82%),
-    url("/art/star.svg") 50% 34% / 1.375rem no-repeat,
-    url("/art/vault-small.webp") 50% 30% / 185% auto,
-    #14347c;
-  background-clip: padding-box;
-  color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  mask:
-    radial-gradient(2.4px, #0000 97%, #000) -4px -4px / 8px 8px,
-    linear-gradient(#000 0 0) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
-  place-content: end center;
+  align-items: baseline;
+  column-gap: 1.25rem;
 }
 
 #compose label {
-  padding-right: 0;
   color: var(--faded);
+  font-size: 0.9375rem;
 }
 
 #compose output {
-  grid-column: 2 / -1;
   overflow: hidden;
+  padding: 0.3rem 0;
+  font-size: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-#compose input {
+#subject {
+  grid-column: 2 / -1;
   width: 100%;
+  padding: 0.55rem 0 0;
   border: 0;
   border-radius: 0;
   background: none;
   color: inherit;
-  font: inherit;
-  font-weight: 700;
+  font: 500 clamp(1.125rem, 1.45vw, 1.625rem) / 1.25 Sans, system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
-::placeholder {
-  color: var(--faded);
-  font-weight: 400;
-  opacity: 1;
+#subject:focus-visible {
+  outline: 0;
 }
 
-#compose :focus-visible {
-  outline-offset: -2px;
+#subject::placeholder {
+  color: #a7a9b1;
 }
 
-.paper button {
-  padding: 0.625rem 1.375rem;
+#compose .button {
+  grid-area: 1 / 3 / 3;
+  align-self: start;
   background: var(--blue);
   color: #fff;
-  font-weight: 700;
 }
 
-.paper button:hover:enabled {
-  background: var(--ink);
+#compose .button:hover {
+  background: #0c36ab;
 }
 
-#compose button {
-  margin: 0.5rem;
-}
-
-#steps-title {
-  margin-block: 1.75rem 0.75rem;
-  color: var(--soft);
+.hint {
+  margin-top: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--ink);
+  color: var(--faded);
+  font-size: 0.9375rem;
 }
 
 #steps {
-  counter-reset: step;
-  margin-bottom: 3.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.375rem;
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
 }
 
-#steps button::before {
-  margin-right: 0.625rem;
-  color: var(--soft);
-  content: counter(step);
-  counter-increment: step;
+#steps button {
+  padding: 0.25rem 0;
+  color: var(--blue);
+}
+
+#steps button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 }
 
 #steps .done button {
-  border-color: var(--line);
-  color: var(--soft);
+  color: var(--faded);
 }
 
-#steps .done button::before {
-  color: var(--gold);
-  content: "✓";
+#steps .done button::after {
+  content: "\a0✓";
+}
+
+#inbox-title {
+  margin-top: 1.625rem;
+  font-size: 1.0625rem;
+  letter-spacing: 0;
 }
 
 #empty,
 #problem {
-  padding-block: 1.125rem;
-  color: var(--soft);
+  max-width: 34em;
+  margin-top: 0.5rem;
+  color: var(--faded);
+  font-size: 0.9375rem;
 }
 
 #problem {
-  color: var(--alarm);
-  font-weight: 700;
+  color: var(--red);
 }
 
-/* Letters: the open one is a sheet of paper, the others wait in a row. */
+#letters {
+  margin-top: 0.5rem;
+}
 
 #letters > li {
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--hair);
 }
 
-#letters > li:has([open]) {
-  border: 0;
-}
-
-details {
+#letters details {
   position: relative;
 }
 
-details[open] {
-  margin-block: 1.25rem;
-  padding: 1.5rem 1.75rem 1.75rem;
-  background: linear-gradient(115deg, #fbfaf5, var(--paper) 45%, #e9e6dc);
-  box-shadow: 0 1.75rem 3.5rem -0.5rem rgb(0 2 14 / 0.55);
-  color: var(--ink);
-}
-
-.stamped[open] {
-  min-height: 11rem;
-  padding-right: 10.5rem;
-}
-
-summary {
+#letters summary {
   display: flex;
-  align-items: baseline;
+  justify-content: space-between;
   gap: 1rem;
-  padding-block: 0.875rem;
+  padding: 0.6rem 0;
+  color: var(--faded);
+  font-size: 0.9375rem;
   list-style: none;
   cursor: pointer;
 }
 
-summary::-webkit-details-marker {
+#letters summary::-webkit-details-marker {
   display: none;
 }
 
-summary h4 {
-  flex: 1;
-  font-size: 1.0625rem;
-  font-weight: 400;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+#letters summary:hover {
+  color: var(--ink);
 }
 
-summary time {
-  color: var(--soft);
+#letters h3 {
+  overflow: hidden;
+  font-size: inherit;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#letters time {
+  flex: none;
   font-variant-numeric: tabular-nums;
 }
 
-summary::after {
-  align-self: center;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-top: -0.25rem;
-  border: solid var(--soft);
-  border-width: 0 1.5px 1.5px 0;
-  content: "";
-  rotate: 45deg;
+#letters [open] > summary {
+  padding-top: 1rem;
+  color: var(--ink);
 }
 
-[open] > summary {
-  padding: 0;
+#letters [open] h3 {
+  font-size: clamp(1.375rem, 2.1vw, 1.875rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  white-space: normal;
 }
 
-[open] > summary h4 {
-  font: 1.75rem/1.15 var(--display);
-}
-
-[open] > summary time,
-[open] > summary::after {
-  display: none;
+.letter {
+  max-width: 34em;
+  padding: 0 7.5rem 1.375rem 0;
+  font-size: 1rem;
 }
 
 .letter p {
-  margin-top: 0.5rem;
+  margin-top: 0.4rem;
 }
 
 .about {
   color: var(--faded);
-  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
   align-items: center;
-  gap: 0.625rem;
-  margin-top: 1.375rem;
+  margin-top: 1rem;
 }
 
-details .second {
-  border-color: rgb(11 20 51 / 0.25);
-}
-
-details button:not(.second) {
-  padding: 0.75rem 1.375rem;
-  background: var(--blue);
-  color: #fff;
-  font-weight: 700;
-}
-
-details button:not(.second):hover:enabled {
+.actions button:not(.second) {
+  padding: 0.7em 1.15em;
   background: var(--ink);
+  color: #fff;
+  font-weight: 500;
+  line-height: 1.25;
 }
 
-.new details {
-  animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+.actions button:not(.second):hover {
+  background: var(--blue);
 }
 
-@keyframes arrive {
-  from {
-    opacity: 0;
-    rotate: x 60deg;
-    translate: 0 -2.5rem;
-  }
+.actions .second {
+  padding: 0.25rem 0;
+  color: var(--blue);
 }
 
-.sending {
-  padding-block: 1.125rem;
+.actions .second:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 }
-
-.sending::after {
-  display: block;
-  width: 30%;
-  height: 2px;
-  margin-top: 0.75rem;
-  background: var(--gold);
-  content: "";
-  animation: sending 1.4s ease-in-out infinite alternate;
-}
-
-@keyframes sending {
-  to {
-    translate: 233%;
-  }
-}
-
-/* The postmark: this is on the ledger, since the time it shows. */
 
 .postmark {
   position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
-  width: 7.5rem;
+  top: 3.25rem;
+  right: 0;
+  width: 6rem;
   color: var(--blue);
-  rotate: var(--tilt);
+  text-decoration: none;
+  transform: rotate(var(--tilt));
 }
 
 .postmark svg {
   display: block;
-  width: 100%;
   overflow: visible;
 }
 
-.postmark text {
-  fill: currentColor;
-  font-weight: 700;
-  text-anchor: middle;
-}
-
-.postmark circle {
-  fill: none;
-  stroke: currentColor;
-}
-
+.postmark circle,
 .postmark path {
   fill: none;
 }
 
-.new .postmark {
-  animation: stamp 0.22s 0.55s ease-in backwards;
+.postmark circle {
+  stroke: currentcolor;
 }
 
-.stamp {
-  animation: stamp 0.2s ease-in;
-}
-
-@keyframes stamp {
-  from {
-    scale: 1.7;
-    opacity: 0;
-  }
-}
-
-/* Your account, and the round as a dial. */
-
-.ledger {
-  align-content: start;
-  gap: 3.5rem;
-}
-
-.ledger,
-.ruled {
-  position: relative;
-  display: grid;
-}
-
-.ruled {
-  align-content: start;
-}
-
-/* The rule between the columns. */
-.ledger::before,
-.ruled::before {
-  position: absolute;
-  inset-block: 0;
-  left: calc(var(--gap) / -2);
-  border-left: 1px solid var(--line);
-  content: "";
-}
-
-.ledger::after,
-.ruled::after {
-  position: absolute;
-  top: -2px;
-  left: calc(var(--gap) / -2 - 2px);
-  width: 5px;
-  height: 5px;
-  background: #fff;
-  content: "";
-}
-
-.balance {
-  margin-top: 1.25rem;
-  font: clamp(3.75rem, 2.5rem + 4vw, 6rem) / 1 var(--display);
-  letter-spacing: -0.03em;
-}
-
-.balance small {
-  margin-left: 0.625rem;
-  color: var(--soft);
-  font: 1.125rem/1 "Instrument Sans", sans-serif;
-  letter-spacing: 0;
-}
-
-.positions {
-  margin-block: 1rem 0.75rem;
-}
-
-.positions li {
-  padding-block: 0.625rem;
-  border-top: 1px solid var(--line);
-}
-
-#account p:not(.balance) {
-  padding-top: 0.75rem;
-  color: var(--soft);
-}
-
-#round p {
-  margin-top: 1rem;
-  color: var(--soft);
-}
-
-.terms {
-  display: flex;
-  gap: 1.5rem;
-  margin-top: 1.25rem;
-}
-
-.terms button {
-  padding: 0 0 0.25rem;
-  border-bottom: 2px solid transparent;
-  color: var(--soft);
-}
-
-.terms [aria-pressed="true"] {
-  border-color: var(--gold);
-  color: #fff;
-}
-
-.dial {
-  display: block;
-  width: min(100%, 24rem);
-  margin: 1.5rem auto 0;
-  overflow: visible;
-}
-
-.dial path,
-.dial line,
-.dial circle {
-  fill: none;
-  stroke: var(--line);
-}
-
-.dial text {
-  fill: var(--soft);
-  font-size: 13px;
+.postmark text {
+  fill: currentcolor;
+  font-weight: 600;
   text-anchor: middle;
 }
 
-.dial .rate {
-  fill: #fff;
-  font: 62px var(--display);
-  letter-spacing: -0.03em;
+/* On its way: a point runs along a line, past what has been done. */
+.sending {
+  padding: 1rem 0 1.25rem;
 }
 
-.dial .time {
-  stroke: #fff;
-  stroke-width: 1.5;
+.sending ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 1rem;
+  color: var(--faded);
+  font-size: 0.875rem;
 }
 
-.dial .lend {
-  stroke: #7ea2ff;
-  stroke-width: 7;
-}
-
-.dial .borrow {
-  stroke: #dfe6fb;
-  stroke-width: 7;
-}
-
-.dial .hand {
-  stroke: var(--gold);
-  stroke-width: 1.5;
-}
-
-.dial .node {
-  fill: var(--gold);
-}
-
-.bids li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-block: 0.625rem;
-  border-top: 1px solid var(--line);
-}
-
-.bids li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.bids li::before {
-  width: 1rem;
-  height: 7px;
-  background: #7ea2ff;
+.sending ol::before,
+.sending ol::after {
   content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--hair);
 }
 
-.bids .borrow::before {
-  background: #dfe6fb;
+.sending ol::after {
+  background: var(--blue);
+  transform: scaleX(var(--part, 0));
+  transform-origin: 0 0;
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.bids b {
-  flex: 1;
+.sending li::before {
+  content: "";
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-bottom: 0.5rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--faded);
+  transition: background-color 0.3s 0.5s;
+}
+
+.sending .done {
+  color: var(--ink);
+}
+
+.sending .done::before {
+  background: var(--blue);
+  box-shadow: none;
+}
+
+/* ---- The account, on the painting and on the plate below it */
+
+#account {
+  display: flex;
+  flex-direction: column;
+}
+
+#holder {
+  position: relative;
+  height: clamp(22rem, 66svh, 42rem);
+}
+
+#balance {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(1rem, 1.7vw, 1.625rem) clamp(1rem, 1.7vw, 1.625rem) auto;
+  opacity: calc((var(--out) - 0.82) * 6);
+}
+
+#balance h2 {
+  font-size: 0.9375rem;
   font-weight: 400;
+  letter-spacing: 0;
 }
 
-/* The email, what Stellar saw of it, and the contract's answer. */
-
-.proof {
-  row-gap: 6rem;
-  background: rgb(6 13 36 / 0.94);
+#amount {
+  margin-top: 0.15em;
+  font-size: clamp(2.5rem, 4.6vw, 4.25rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.045em;
 }
 
-.proof .title {
-  margin-bottom: -2.5rem;
+#amount small {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
-.proof .paper {
-  height: 29rem;
-  margin-top: 1.5rem;
-  padding: 1.75rem;
-  font: 0.875rem/1.65 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+/* The line below the star, with what has happened to the letter that climbs it. */
+#climb {
+  position: absolute;
+  inset: 0;
+  font-size: 0.8125rem;
+  opacity: 0;
+  transition: opacity 0.5s 0.6s;
 }
 
-/* The provider's signature is the least interesting part, so it may run off. */
+.climbing #climb {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+#climb li {
+  position: absolute;
+  top: calc(var(--star-y) + (94% - var(--star-y)) * (1 - (var(--height) - 0.24) / 0.76));
+  left: var(--star-x);
+  opacity: 0.5;
+  transition: opacity 0.4s;
+}
+
+#climb li::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  box-shadow: inset 0 0 0 1px #fff;
+  transform: translate(-50%, -50%);
+}
+
+#climb span {
+  position: absolute;
+  right: 0.875rem;
+  transform: translateY(-50%);
+}
+
+#climb .done {
+  opacity: 1;
+}
+
+#climb .done::before {
+  background: #fff;
+}
+
+.flying {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  width: 4.75rem;
+  aspect-ratio: 780 / 540;
+  background: url("/art/letter-small.webp") center / 100% 100%;
+  filter: drop-shadow(0 0.5rem 0.5rem rgb(0 0 0 / 0.3));
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* The small card that museums put next to a picture. */
+#plate {
+  position: relative;
+  align-self: center;
+  width: calc(100% + 1rem);
+  margin-top: calc(var(--band) + 1rem);
+  padding: 0.875rem 1.125rem 1rem;
+  background: #fff;
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.5);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+#positions li {
+  margin-bottom: 0.4rem;
+}
+
+#explorer {
+  display: inline-block;
+  color: var(--blue);
+}
+
+#explorer:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+/* ---- What it is, on black */
+
+#statement {
+  position: relative;
+  overflow: clip;
+  min-height: 104vw;
+  padding: 11rem var(--edge) 0;
+}
+
+#statement p {
+  position: relative;
+  z-index: 1;
+  max-width: 12.4em;
+  font-size: clamp(2rem, 4.3vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+
+#statement img {
+  position: absolute;
+  height: auto;
+}
+
+#statement img:first-of-type {
+  top: 15vw;
+  right: 5vw;
+  width: 34vw;
+  rotate: 4deg;
+}
+
+#statement img:last-of-type {
+  bottom: 8vw;
+  left: 13vw;
+  width: 25vw;
+  rotate: -8deg;
+}
+
+/* ---- What Stellar gets to see, on white */
+
+#proof,
+#how {
+  background: #fff;
+  color: var(--ink);
+}
+
+#proof {
+  padding: clamp(5rem, 11vw, 10rem) var(--edge) clamp(3rem, 6vw, 6rem);
+}
+
+.title {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem 4rem;
+  align-items: end;
+}
+
+.title p {
+  max-width: 26em;
+  color: var(--faded);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+}
+
+.sides h3 {
+  margin-bottom: 0.875rem;
+}
+
+.sides > div {
+  display: flex;
+  flex-direction: column;
+}
+
+#original,
+#letter {
+  flex: 1;
+  height: 27rem;
+  padding: clamp(1.25rem, 2.4vw, 2.25rem);
+}
+
 #original {
-  overflow: hidden;
+  overflow: auto;
+  background: #eef1f6;
+  font: 0.875rem / 1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 #letter {
   position: relative;
+  background: var(--ink);
+  color: #fff;
 }
 
 #sealed {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.375rem 1.25rem;
-}
-
-#sealed p {
-  grid-column: 1 / -1;
-  max-width: 26rem;
-  font: 1.0625rem/1.55 "Instrument Sans", sans-serif;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  font-size: 0.9375rem;
 }
 
 #sealed dt {
-  color: var(--faded);
+  color: var(--soft);
 }
 
 #sealed dd {
   overflow-wrap: anywhere;
 }
 
+#sealed > p {
+  grid-column: 1 / -1;
+  max-width: 24em;
+  color: var(--soft);
+}
+
 #sealed .long {
-  height: 8.25rem;
-  white-space: pre-line;
-  word-break: break-all;
   overflow: hidden;
-  mask-image: linear-gradient(#000 40%, transparent);
+  max-height: 6.4rem;
+  color: var(--soft);
+  font: 0.75rem / 1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  mask-image: linear-gradient(#000 45%, transparent);
 }
 
 #sealed .changed {
-  color: var(--red);
-  font-weight: 700;
+  color: #ff9d8f;
 }
 
 .address {
   white-space: nowrap;
 }
 
-/* A name, blacked out. */
+/* The name that was there, blacked out: white on black, so it can be seen. */
 .bar {
   display: inline-block;
-  width: 9ch;
-  height: 1.2em;
-  background: var(--ink);
-  vertical-align: text-bottom;
+  width: 6.5em;
+  height: 1.05em;
+  margin-right: 0.125em;
+  background: #fff;
+  vertical-align: -0.17em;
 }
 
 .fresh .bar {
-  animation: black-out 0.3s 0.3s ease-out backwards;
+  animation: strike 0.7s 0.25s cubic-bezier(0.7, 0, 0.2, 1) backwards;
 }
 
-.fresh .seal {
-  animation: stamp 0.22s 0.7s ease-in backwards;
-}
-
-@keyframes black-out {
+@keyframes strike {
   from {
-    clip-path: inset(0 100% 0 0);
+    transform: scaleX(0);
+    transform-origin: 0 0;
   }
+}
 
+#seal {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10.5rem;
+  height: auto;
+  transform: translate(18%, 26%);
+}
+
+.fresh #seal {
+  animation: press 0.55s 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+.broken #seal {
+  animation: shake 0.45s;
+}
+
+@keyframes press {
+  from {
+    opacity: 0;
+    transform: translate(18%, 10%) scale(1.7) rotate(-14deg);
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translate(13%, 26%) rotate(-5deg);
+  }
+  60% {
+    transform: translate(22%, 26%) rotate(4deg);
+  }
+}
+
+.cheat {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(3.5rem, 6vw, 5rem);
+}
+
+#bait {
+  max-width: 27em;
+  margin-top: 0.4rem;
+  color: var(--faded);
+}
+
+#tricks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+}
+
+#tricks button {
+  padding: 0.7em 1.15em;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+#tricks button:hover {
+  background: var(--red);
+}
+
+#checks {
+  margin-top: 0.75rem;
+}
+
+#checks li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--hair);
+}
+
+#checks li::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  box-shadow: inset 0 0 0 1px var(--faded);
+}
+
+#checks .passed::before {
+  background: var(--blue);
+  box-shadow: none;
+}
+
+#checks .failed {
+  color: var(--red);
+  font-weight: 500;
+}
+
+#checks .failed::before {
+  background: var(--red);
+  box-shadow: none;
+}
+
+#verdict {
+  float: right;
+  color: var(--blue);
+}
+
+#verdict.bad {
+  color: var(--red);
+}
+
+.stamp {
+  display: inline-block;
+  padding: 0.15em 0.5em;
+  border: 2px solid currentcolor;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transform: rotate(-4deg);
+  animation: stamp 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(6deg) scale(2);
+  }
+}
+
+/* ---- How it works */
+
+#how {
+  padding: clamp(3rem, 6vw, 6rem) var(--edge) clamp(5rem, 11vw, 10rem);
+}
+
+#how ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(1rem, 1.8vw, 2rem);
+  margin-top: clamp(2.5rem, 4.5vw, 4.5rem);
+}
+
+#how img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 1.125rem;
+}
+
+#how li p {
+  margin-top: 0.35rem;
+  color: var(--faded);
+  font-size: 1rem;
+}
+
+/* ---- The lending round, in the arch */
+
+#lending {
+  /** The hall is 19.6 of these wide. */
+  --unit: calc(max(100vw, 148svh) / 19.6);
+  --dial: min(calc(var(--unit) * 7.6), 90vw);
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  text-align: center;
+}
+
+#lending h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.hall {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  overflow: clip;
+  width: calc(var(--unit) * 19.6);
+  aspect-ratio: 2400 / 1656;
+  transform: translateX(-50%);
+}
+
+.hall::after {
+  content: "";
+  position: absolute;
+  inset: 80% 0 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72) 55%, #000);
+}
+
+.hall img {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hall .sky {
+  bottom: 7%;
+  left: 2%;
+  width: 104%;
+}
+
+.hall .dusk {
+  opacity: var(--dusk, 0);
+  transition: opacity 1.2s linear;
+}
+
+/* The dial has the same middle as the arch, and the words are below the people. */
+#round {
+  display: grid;
+  justify-items: center;
+  padding: calc(var(--unit) * 5.94 - var(--dial) / 2) var(--edge) clamp(3rem, 6vw, 5rem);
+}
+
+.dial {
+  grid-area: 1 / 1;
+  width: var(--dial);
+  overflow: visible;
+}
+
+.dial :is(circle, path, line) {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+}
+
+.dial .time {
+  stroke: #fff;
+  stroke-width: 3;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.dial .lend {
+  stroke: #fff;
+  stroke-width: 3.5;
+}
+
+.dial .borrow {
+  stroke: #ffd18a;
+  stroke-width: 3.5;
+}
+
+.dial .hand {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.dial .node {
+  fill: #fff;
+}
+
+.dial text {
+  fill: #fff;
+  font-size: 19px;
+  text-anchor: middle;
+}
+
+.dial .rate {
+  font-size: 108px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+.terms {
+  grid-area: 1 / 1;
+  align-self: end;
+  display: flex;
+  margin-bottom: calc(var(--dial) * 0.23);
+}
+
+.terms button {
+  padding: 0.55em 0.95em;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.terms [aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+}
+
+.closing {
+  margin-top: calc(var(--unit) * 5.88 - var(--dial) / 2);
+  font-size: clamp(1.375rem, 2.1vw, 1.875rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.bids {
+  margin-top: 0.75rem;
+}
+
+.bids li::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.6rem;
+  background: #fff;
+}
+
+.bids .borrow::before {
+  background: #ffd18a;
+}
+
+.bids li:not([class])::before {
+  display: none;
+}
+
+.bids b {
+  font-weight: 500;
+}
+
+.rule {
+  max-width: 34em;
+  margin-top: 0.75rem;
+  color: var(--soft);
+}
+
+/* ---- Facts, on black */
+
+#facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3.5rem clamp(2rem, 5vw, 5.5rem);
+  padding: clamp(5rem, 11vw, 10rem) var(--edge);
+}
+
+#facts h2 {
+  font-size: clamp(1.5rem, 2.2vw, 2.125rem);
+  letter-spacing: -0.025em;
+}
+
+#facts :is(p, li) {
+  margin-top: 1rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+#facts li {
+  padding-top: 1rem;
+  border-top: 1px solid var(--faint);
+}
+
+#facts :is(b, a) {
+  color: #fff;
+  font-weight: 500;
+}
+
+/* ---- The end */
+
+footer {
+  position: relative;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 2.5rem clamp(2rem, 5vw, 5.5rem);
+  align-items: start;
+  padding: 4rem var(--edge) 0;
+  border-top: 1px solid var(--faint);
+  font-size: 0.9375rem;
+}
+
+footer > .button {
+  justify-self: start;
+}
+
+footer h2 {
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: 0;
+}
+
+footer :is(p, li) {
+  margin-top: 0.4rem;
+  color: var(--soft);
+}
+
+/* Cut out of the evening sky. */
+.wordmark {
+  grid-column: 1 / -1;
+  margin: 2vw 0 -0.23em -0.055em;
+  background: url("/art/sky-night.webp") 60% 86% / 116% auto;
+  background-clip: text;
+  color: transparent;
+  font-size: 53.2vw;
+  font-weight: 600;
+  line-height: 0.86;
+  letter-spacing: -0.065em;
+  user-select: none;
+}
+
+/* ---- What moves with the scroll */
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    #statement p {
+      view-timeline: --statement;
+    }
+
+    #statement span {
+      animation: light linear both;
+      animation-timeline: --statement;
+      animation-range: cover calc(20% + 36% * var(--place)) cover calc(25% + 36% * var(--place));
+    }
+
+    #statement img {
+      animation: settle linear both;
+      animation-timeline: view();
+    }
+
+    #how img {
+      animation: unveil linear both;
+      animation-timeline: view();
+      animation-range: entry 15% cover 38%;
+    }
+
+    .hall {
+      animation: enter linear both;
+      animation-timeline: view();
+      animation-range: entry;
+    }
+
+    .wordmark {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 95%;
+    }
+  }
+}
+
+@keyframes light {
+  from {
+    color: rgb(255 255 255 / 0.22);
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(14vw) rotate(7deg);
+  }
+  to {
+    transform: translateY(-9vw) rotate(-5deg);
+  }
+}
+
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100%);
+  }
   to {
     clip-path: inset(0);
   }
 }
 
-.seal {
-  position: absolute;
-  right: -2.5rem;
-  bottom: -4.5rem;
-  width: 11.5rem;
-  height: auto;
-  filter: drop-shadow(0 0.75rem 0.75rem rgb(0 2 14 / 0.5));
-}
-
-.broken .seal {
-  animation: crack 0.45s;
-}
-
-@keyframes crack {
-  20% {
-    rotate: -7deg;
-  }
-
-  45% {
-    rotate: 6deg;
-    scale: 1.06;
-  }
-
-  70% {
-    rotate: -3deg;
+@keyframes enter {
+  from {
+    transform: translateX(-50%) scale(1.22);
   }
 }
 
-.proof h3 + p {
-  margin-top: 1rem;
-  color: var(--soft);
+@keyframes rise {
+  from {
+    transform: translateY(45%);
+  }
 }
 
-#tricks {
-  margin-top: 1.25rem;
-}
+/* ---- For those who don't want things to move, and browsers without WebGL */
 
-#checks {
-  margin-bottom: 1.125rem;
-}
-
-#checks li {
-  display: flex;
-  gap: 0.875rem;
-  padding-block: 0.875rem;
-  border-bottom: 1px solid var(--line);
-}
-
-#checks li::before {
-  width: 1rem;
-  color: var(--soft);
-  content: "–";
-}
-
-#checks .passed::before {
-  color: var(--gold);
-  content: "✓";
-}
-
-#checks .failed {
-  color: var(--alarm);
-  font-weight: 700;
-}
-
-#checks .failed::before {
-  color: inherit;
-  content: "✕";
-}
-
-/* A rubber stamp, so capitals and a slight tilt. */
-#verdict .stamp {
-  display: block;
-  padding: 0.0625rem 0.75rem;
-  border: 3px solid;
-  color: var(--gold);
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  rotate: -4deg;
-}
-
-#verdict.bad .stamp {
-  color: var(--alarm);
-}
-
-/* The rest is for reading. */
-
-.reading {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3.5rem clamp(2rem, 4vw, 4rem);
-  background: linear-gradient(rgb(6 13 36 / 0.94) calc(100% - 22rem), transparent);
-  padding-bottom: 22rem;
-}
-
-.reading > h2,
-.path {
-  grid-column: 1 / -1;
-}
-
-.reading p,
-.reading ul {
-  margin-top: 0.875rem;
-  color: #d3dcf7;
-}
-
-.reading ul {
-  padding-left: 1.125rem;
-  list-style: disc;
-}
-
-.reading ul li + li {
-  margin-top: 0.5rem;
-}
-
-/* The way of an email, as a line with four stops. */
-
-.path {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: inherit;
-  margin-bottom: 2rem;
-}
-
-.path li {
-  position: relative;
-  padding-top: 1.75rem;
-}
-
-.path li::before {
-  position: absolute;
-  top: 0;
-  right: calc(clamp(2rem, 4vw, 4rem) * -1);
-  left: 0;
-  border-top: 1px solid rgb(255 255 255 / 0.45);
-  content: "";
-}
-
-.path li:last-child::before {
-  right: 0;
-}
-
-.path li::after {
-  position: absolute;
-  top: -3px;
-  left: 0;
-  width: 7px;
-  height: 7px;
-  background: #fff;
-  content: "";
-}
-
-.path h3 {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  font: 1.625rem/1.2 var(--display);
-}
-
-.path p {
-  max-width: 22rem;
-}
-
-/* Back on the floor of the vault. */
-
-footer {
-  position: relative;
-  display: grid;
-  height: 190vh;
-  justify-items: center;
-  text-align: center;
-}
-
-/* In the middle of the eye, once the page can't go further down. */
-footer div {
-  position: absolute;
-  bottom: 0;
-  display: grid;
-  height: 100vh;
-  height: 100svh;
-  place-content: center;
-  justify-items: center;
-}
-
-.wordmark {
-  font: clamp(7rem, 24vmin, 15rem) / 0.8 var(--display);
-  letter-spacing: -0.04em;
-}
-
-footer .button {
-  margin-top: 2.75rem;
-}
-
-footer section {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  padding: 5rem var(--edge) 2.25rem;
-  background: linear-gradient(transparent, rgb(6 13 36 / 0.9) 45%);
-}
-
-footer h2 {
-  font: 600 1.0625rem/1.4 "Instrument Sans", sans-serif;
-  letter-spacing: 0;
-}
-
-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.375rem 2rem;
-  margin-top: 0.75rem;
-  color: var(--soft);
-}
+/* ---- Smaller windows */
 
 @media (max-width: 62rem) {
-  main,
-  .proof,
-  .reading {
+  :root {
+    --still: url("/art/hero-small.webp") 50% 100% / cover;
+  }
+
+  #wall::before {
+    border-image: url("/art/room-small.webp") 400 0 540 0 fill / 9.5rem 0 15rem 0 stretch;
+    transform-origin: 50% 30%;
+  }
+
+  header {
+    grid-template-columns: 1fr auto;
+    padding-block: 1rem;
+  }
+
+  nav {
+    display: none;
+  }
+
+  #opening {
+    justify-content: flex-start;
+    width: min(66vw, 30rem);
+    padding-top: 12.5svh;
+  }
+
+  #opening p {
+    margin: 1.125rem 0 1.375rem;
+  }
+
+  #wall::after {
+    height: 11rem;
+    background:
+      linear-gradient(transparent 35%, #000),
+      radial-gradient(60vw 7rem at 50% 0, rgb(255 246 232 / 0.3), transparent);
+  }
+
+  #hang {
+    grid-template-columns: minmax(0, 40rem);
+    padding-bottom: 14rem;
+  }
+
+  /* The mailbox hangs below the painting. */
+  #desk-top {
+    top: calc(var(--way) + 54svh + 17rem);
+  }
+
+  .paper {
+    min-height: 0;
+  }
+
+  #account {
+    order: -1;
+  }
+
+  #holder {
+    height: 54svh;
+  }
+
+  #desk {
+    transform: translateY(var(--drop));
+  }
+
+  #statement {
+    min-height: 0;
+    padding-top: 6rem;
+    padding-bottom: 118vw;
+  }
+
+  #statement p {
+    max-width: none;
+  }
+
+  #statement img:first-of-type {
+    top: auto;
+    right: -4vw;
+    bottom: 14vw;
+    width: 62vw;
+  }
+
+  #statement img:last-of-type {
+    bottom: 5vw;
+    left: 5vw;
+    width: 40vw;
+  }
+
+  .title,
+  .sides,
+  .cheat,
+  #facts,
+  footer {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 5rem;
   }
 
-  .reading {
-    padding-bottom: 20rem;
+  .sides {
+    gap: 2rem;
   }
 
-  /* On its side, the way of an email runs down the page. */
-  .path {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+  #original,
+  #letter {
+    height: auto;
+    max-height: 22rem;
   }
 
-  .path li {
-    padding: 0 0 2rem 1.75rem;
+  #letter {
+    max-height: none;
+    padding-bottom: 6.5rem;
   }
 
-  .path li::before,
-  .path li:last-child::before {
-    top: 0.5rem;
-    right: auto;
-    bottom: -0.5rem;
-    border: 0;
-    border-left: 1px solid rgb(255 255 255 / 0.45);
+  #seal {
+    width: 8.5rem;
+    transform: translate(0, 22%);
   }
 
-  .path li:last-child::before {
-    content: none;
+  #how ol {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.25rem 1.25rem;
   }
 
-  .path li::after {
-    top: 0.625rem;
-    left: -3px;
-  }
-
-  .seal {
-    right: -0.25rem;
-  }
-
-  .ledger::before,
-  .ledger::after,
-  .ruled::before,
-  .ruled::after {
-    content: none;
+  footer {
+    gap: 2.25rem;
   }
 }
 
 @media (max-width: 40rem) {
-  nav {
-    gap: 1.125rem;
+  body {
+    font-size: 1rem;
   }
 
-  nav a[href="#how"],
-  nav .button {
-    display: none;
-  }
-
-  .opening > p {
-    max-width: 21rem;
-    font-size: 1.0625rem;
+  #opening p {
+    width: 52vw;
+    font-size: 0.9375rem;
   }
 
   #compose {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  #compose > :not(div) {
-    padding: 0.75rem 1.125rem;
-  }
-
-  .postage {
-    display: none;
+    column-gap: 0.875rem;
   }
 
   #compose output {
-    font-size: 0.9375rem;
+    grid-column: 2 / -1;
   }
 
   #compose label[for="subject"] {
     grid-column: 1 / -1;
-    padding-bottom: 0;
-    border: 0;
+    padding-top: 0.3rem;
   }
 
-  #compose input {
+  /* Smaller than 1rem, and iPhones zoom in on it. */
+  #subject {
     grid-column: 1 / -1;
     padding-top: 0.125rem;
+    font-size: 1rem;
   }
 
-  #compose button {
-    grid-column: 1 / -1;
-    margin: 0.5rem 1.125rem 1.125rem;
+  #compose .button {
+    grid-area: auto / 1 / auto / -1;
+    margin-top: 0.875rem;
+    text-align: center;
   }
 
-  details[open] {
-    padding: 1.25rem 1.25rem 1.5rem;
+  .hint {
+    border-top: 0;
   }
 
-  .stamped[open] {
-    padding-right: 7.25rem;
-  }
-
-  [open] > summary h4 {
-    font-size: 1.5rem;
+  .letter {
+    padding-right: 0;
   }
 
   .postmark {
-    top: 1.25rem;
-    right: 1rem;
-    width: 5.5rem;
-  }
-
-  .proof {
-    row-gap: 4.5rem;
-  }
-
-  .proof .paper {
-    position: relative;
-    height: auto;
-    max-height: 26rem;
-    padding: 1.25rem 1.125rem;
-    font-size: 0.8125rem;
-  }
-
-  #original::after {
-    position: absolute;
-    inset: auto 0 0;
-    height: 5rem;
-    background: linear-gradient(transparent, var(--paper) 80%);
-    content: "";
+    position: static;
+    display: block;
+    margin: 0 0 1.25rem auto;
+    transform: rotate(var(--tilt)) translateX(-0.25rem);
   }
 
   #sealed {
-    column-gap: 0.875rem;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
   }
 
-  .seal {
-    bottom: -3.5rem;
-    width: 8rem;
+  #how li {
+    display: grid;
+    grid-template-columns: 36vw 1fr;
+    grid-template-rows: auto 1fr;
+    column-gap: 1.125rem;
   }
 
-  #verdict .stamp {
-    font-size: 1.0625rem;
+  #how ol {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  #how img {
+    grid-row: 1 / 3;
+    margin: 0;
   }
 }
 
-@media (max-width: 22rem) {
-  #sealed {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
-  }
-
-  #sealed dd {
-    margin-bottom: 0.375rem;
-  }
-}
+/* ---- Without motion: the opening is a still picture above the gallery */
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  * {
-    animation: none !important;
-    transition: none !important;
+  #stage::after,
+  header::before {
+    display: none;
+  }
+
+  #stage {
+    --way: 100svh;
+  }
+
+  #wall {
+    position: relative;
+  }
+
+  #wall #opening {
+    position: relative;
+    width: auto;
+    background: var(--still);
+    opacity: 1;
+    transform: none;
+    visibility: visible;
   }
 }
