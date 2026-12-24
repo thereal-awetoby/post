@@ -54,12 +54,15 @@ export function showRound(overview, account) {
   const shown = [...side(lends, "lend"), ...side(borrows, "borrow")];
   const hidden = lends.length + borrows.length - shown.length;
 
-  const name = ({ who, kind }) =>
-    who === account?.account ? "You" : who === house ? "Test borrower" : `Another ${kind}er`;
-  const wants = ({ amount, rate, kind }) =>
-    kind === "lend"
-      ? `lend ${amount} at ${percent(rate)} or more`
-      : `pays up to ${percent(rate)} for ${amount}`;
+  const mine = ({ who }) => who === account?.account;
+  const name = (bid) =>
+    mine(bid) ? "You" : bid.who === house ? "Test borrower" : `Another ${bid.kind}er`;
+  const wants = (bid) => {
+    const verb = (bid.kind === "lend" ? "lend" : "pay") + (mine(bid) ? "" : "s");
+    return bid.kind === "lend"
+      ? `${verb} ${bid.amount} at ${percent(bid.rate)} or more`
+      : `${verb} up to ${percent(bid.rate)} for ${bid.amount}`;
+  };
   $("round").innerHTML = dial(shown, top, rate, lastRate);
   $("round").append(
     tag("p", closesIn(), "closing"),
