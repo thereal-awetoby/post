@@ -1,0 +1,519 @@
+/* What both pages share: type, buttons, gold frames, a sealed letter, and the
+   arch with the lending round. */
+
+@font-face {
+  font-family: Sans;
+  src: url("/font/sans.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+:root {
+  --ink: #0a0a0b;
+  --faded: #62646c;
+  --hair: rgb(10 10 11 / 0.16);
+  --blue: #1546cf;
+  --red: #c22a1c;
+  --soft: rgb(255 255 255 / 0.66);
+  --faint: rgb(255 255 255 / 0.22);
+  --edge: clamp(1.25rem, 5vw, 5.5rem);
+  /** How wide the gold frames are. */
+  --band: clamp(1.625rem, 3.6vw, 3.625rem);
+}
+
+/* The corners of a frame are 1.4 bands long. In whole pixels, they leave no gaps. */
+@supports (width: round(1px, 1px)) {
+  :root {
+    --band: round(clamp(1.625rem, 3.6vw, 3.625rem), 5px);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: #000;
+}
+
+body {
+  overflow-x: clip;
+  background: #000;
+  color: #fff;
+  font: 400 1.0625rem/1.5 Sans, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(2.125rem, 4vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Only links inside a sentence need a line to be found. */
+p a,
+li a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+a:hover {
+  text-decoration-color: currentcolor;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 3px;
+}
+
+button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.8em 1.25em;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+
+.button:hover {
+  background: #d9e4ff;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gilded::before,
+#gilt::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--band) * -0.96);
+  box-shadow: 0 calc(var(--band) * 0.5) var(--band) rgb(0 0 0 / 0.55),
+    0 calc(var(--band) * 1.4) calc(var(--band) * 2.6) rgb(0 0 0 / 0.5);
+}
+
+/* The corners are longer than the frame is wide and reach over the picture. */
+.gilded::after,
+#gilt::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--band) * -1);
+  border: calc(var(--band) * 1.4) solid transparent;
+  border-image: url("/art/frame.webp") 161 round;
+  pointer-events: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.brand svg {
+  width: 1.32em;
+  fill: currentcolor;
+  fill-rule: evenodd;
+}
+
+/* The line below the star, with what has happened to the letter that climbs it. */
+#climb {
+  position: absolute;
+  inset: 0;
+  font-size: 0.8125rem;
+  opacity: 0;
+  transition: opacity 0.5s 0.6s;
+}
+
+.climbing #climb {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+#climb li {
+  position: absolute;
+  top: calc(var(--star-y) + (94% - var(--star-y)) * (1 - (var(--height) - 0.24) / 0.76));
+  left: var(--star-x);
+  opacity: 0.5;
+  transition: opacity 0.4s;
+}
+
+#climb li::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  box-shadow: inset 0 0 0 1px #fff;
+  transform: translate(-50%, -50%);
+}
+
+#climb span {
+  position: absolute;
+  right: 0.875rem;
+  transform: translateY(-50%);
+}
+
+#climb .done {
+  opacity: 1;
+}
+
+#climb .done::before {
+  background: #fff;
+}
+
+.flying {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  width: 4.75rem;
+  aspect-ratio: 780 / 540;
+  background: url("/art/letter-small.webp") center / 100% 100%;
+  filter: drop-shadow(0 0.5rem 0.5rem rgb(0 0 0 / 0.3));
+  pointer-events: none;
+  will-change: transform;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+}
+
+.sides h3 {
+  margin-bottom: 0.875rem;
+}
+
+.sides > div {
+  display: flex;
+  flex-direction: column;
+}
+
+#original,
+#letter {
+  flex: 1;
+  height: 27rem;
+  padding: clamp(1.25rem, 2.4vw, 2.25rem);
+}
+
+#original {
+  overflow: auto;
+  background: #eef1f6;
+  font: 0.875rem / 1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#letter {
+  position: relative;
+  background: var(--ink);
+  color: #fff;
+}
+
+#sealed {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  font-size: 0.9375rem;
+}
+
+#sealed dt {
+  color: var(--soft);
+}
+
+#sealed dd {
+  overflow-wrap: anywhere;
+}
+
+#sealed > p {
+  grid-column: 1 / -1;
+  max-width: 24em;
+  color: var(--soft);
+}
+
+#sealed .long {
+  overflow: hidden;
+  max-height: 6.4rem;
+  color: var(--soft);
+  font: 0.75rem / 1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  mask-image: linear-gradient(#000 45%, transparent);
+}
+
+#sealed .changed {
+  color: #ff9d8f;
+}
+
+.address {
+  white-space: nowrap;
+}
+
+/* The name that was there, blacked out: white on black, so it can be seen. */
+.bar {
+  display: inline-block;
+  width: 6.5em;
+  height: 1.05em;
+  margin-right: 0.125em;
+  background: #fff;
+  vertical-align: -0.17em;
+}
+
+.fresh .bar {
+  animation: strike 0.7s 0.25s cubic-bezier(0.7, 0, 0.2, 1) backwards;
+}
+
+@keyframes strike {
+  from {
+    transform: scaleX(0);
+    transform-origin: 0 0;
+  }
+}
+
+#seal {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10.5rem;
+  height: auto;
+  transform: translate(18%, 26%);
+}
+
+.fresh #seal {
+  animation: press 0.55s 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+.broken #seal {
+  animation: shake 0.45s;
+}
+
+@keyframes press {
+  from {
+    opacity: 0;
+    transform: translate(18%, 10%) scale(1.7) rotate(-14deg);
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translate(13%, 26%) rotate(-5deg);
+  }
+  60% {
+    transform: translate(22%, 26%) rotate(4deg);
+  }
+}
+
+.lending {
+  /** The hall is 19.6 of these wide. */
+  --unit: calc(max(100vw, 148svh) / 19.6);
+  --dial: min(calc(var(--unit) * 7.6), 90vw);
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  text-align: center;
+}
+
+.hall {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  overflow: clip;
+  width: calc(var(--unit) * 19.6);
+  aspect-ratio: 2400 / 1656;
+  transform: translateX(-50%);
+}
+
+.hall::after {
+  content: "";
+  position: absolute;
+  inset: 80% 0 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72) 55%, #000);
+}
+
+.hall img {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hall .sky {
+  bottom: 7%;
+  left: 2%;
+  width: 104%;
+}
+
+.hall .dusk {
+  opacity: var(--dusk, 0);
+  transition: opacity 1.2s linear;
+}
+
+/* The dial has the same middle as the arch, and the words are below the people. */
+#round {
+  display: grid;
+  justify-items: center;
+  padding: calc(var(--unit) * 5.94 - var(--dial) / 2) var(--edge) clamp(3rem, 6vw, 5rem);
+}
+
+.dial {
+  grid-area: 1 / 1;
+  width: var(--dial);
+  overflow: visible;
+}
+
+.dial :is(circle, path, line) {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+}
+
+.dial .time {
+  stroke: #fff;
+  stroke-width: 3;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.dial .lend {
+  stroke: #fff;
+  stroke-width: 3.5;
+}
+
+.dial .borrow {
+  stroke: #ffd18a;
+  stroke-width: 3.5;
+}
+
+.dial .hand {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.dial .node {
+  fill: #fff;
+}
+
+.dial text {
+  fill: #fff;
+  font-size: 19px;
+  text-anchor: middle;
+}
+
+.dial .rate {
+  font-size: 108px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+.terms {
+  grid-area: 1 / 1;
+  align-self: end;
+  display: flex;
+  margin-bottom: calc(var(--dial) * 0.23);
+}
+
+.terms button {
+  padding: 0.55em 0.95em;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.terms [aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+}
+
+.closing {
+  margin-top: calc(var(--unit) * 5.88 - var(--dial) / 2);
+  font-size: clamp(1.375rem, 2.1vw, 1.875rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.bids {
+  margin-top: 0.75rem;
+}
+
+.bids li::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.6rem;
+  background: #fff;
+}
+
+.bids .borrow::before {
+  background: #ffd18a;
+}
+
+.bids li:not([class])::before {
+  display: none;
+}
+
+.bids b {
+  font-weight: 500;
+}
+
+.rule {
+  max-width: 34em;
+  margin-top: 0.75rem;
+  color: var(--soft);
+}

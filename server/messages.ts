@@ -11,6 +11,8 @@ export interface Message {
   actions: Action[];
   /** The transaction this is about. */
   hash?: string;
+  /** The account's code, for its owner to keep. */
+  code?: string | null;
 }
 
 export interface Action {
@@ -47,7 +49,7 @@ const HOUR = 3_600_000;
 const LEND = { label: "Lend 100 USDC", subject: "Lend 100 USDC for 30 days at 3%" };
 const BALANCE = { label: "See my balance", subject: "Balance" };
 
-export const opened = (balance: bigint, hash: string): Body => ({
+export const opened = (balance: bigint, hash: string, code: string | null): Body => ({
   subject: "Your account is open",
   text: [
     `You have ${dollars(balance)} test dollars to try things with.`,
@@ -56,9 +58,14 @@ export const opened = (balance: bigint, hash: string): Body => ({
   ],
   actions: [LEND],
   hash,
+  code,
 });
 
-export const balance = (balance: bigint, positions: Position[]): Body => ({
+export const balance = (
+  balance: bigint,
+  positions: Position[],
+  code: string | null,
+): Body => ({
   subject: `You have ${dollars(balance)} USDC`,
   text: positions.length
     ? [
@@ -72,6 +79,7 @@ export const balance = (balance: bigint, positions: Position[]): Body => ({
       ]
     : ["Nothing is lent out at the moment."],
   actions: [LEND],
+  code,
 });
 
 export const askToConfirm = (amount: bigint, to: string, code: string, known: boolean): Body => ({

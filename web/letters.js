@@ -1,48 +1,49 @@
-// The inbox: the newest answer is open, the ones before it are one line each.
+// The inbox: a line for each letter, and next to them the page of one.
 
 import { $, brief, button, clock, EXPLORER, link, tag } from "./dom.js";
 
 /** What an email goes through. The last one is done when the answer is here. */
 const STEPS = { signed: "Signed", sealed: "Sealed", checked: "Checked", sent: "On Stellar" };
 
-/** Letters that have been on screen, so that only new ones are stamped. */
-const seen = new Set();
-let shown = "";
+const idOf = ({ time, subject }) => `${time} ${subject}`;
+/** What the page says as long as there are no letters. */
+const invitation = [...$("page").childNodes];
+/** The letters that have been open. */
+const read = new Set();
 
-/** `send` sends an email with this subject, `inspect` shows the one a letter answers. */
-export function showLetters(letters, { send, inspect, old }) {
-  // Redrawing would close what the visitor has opened.
+let latest = [];
+let actions = null;
+let rows = new Map();
+let open = null;
+let drawn = "";
+
+/** `does` has `send` for an email with this subject, and `inspect` for the one a letter answers. */
+export function showLetters(letters, does, { first = false, answered = false } = {}) {
   const now = JSON.stringify(letters);
-  if (now === shown) return;
-  shown = now;
-  $("empty").hidden = letters.length > 0;
-  $("letters").replaceChildren(
-    ...letters.map((letter, index) => {
-      const later = letters.slice(0, index);
-      const item = open(letter, later, { send, inspect });
-      item.firstChild.open = index === 0;
-      const id = `${letter.time} ${letter.subject}`;
-      item.classList.toggle("new", !old && !seen.has(id));
-      seen.add(id);
-      return item;
-    }),
-  );
+  if (now === drawn) return;
+  drawn = now;
+  [latest, actions] = [letters, does];
+  if (first) for (const letter of letters) read.add(idOf(letter));
+  rows = new Map(letters.map((letter) => [idOf(letter), row(letter)]));
+  $("letters").replaceChildren(...[...rows.values()].map((element) => tag("li", element)));
+  if (!letters.length) return $("page").replaceChildren(...invitation);
+  // Letters that come by themselves don't push away the one that is being read.
+  turnTo(answered || !rows.has(open) ? idOf(letters[0]) : open, answered);
 }
 
 /** Shows how far an email has come. `reach` marks another step as done. */
 export function showSending(subject) {
-  $("empty").hidden = true;
   const steps = Object.entries(STEPS).map(([name, label]) => {
     const step = tag("li", label);
     step.dataset.name = name;
     return step;
   });
   const track = tag("ol", steps);
-  const item = tag("li", [tag("p", brief(subject)), track], "sending");
-  $("letters").prepend(item);
-  shown = "";
+  mark(null);
+  drawn = "";
+  $("page").className = "sending";
+  $("page").replaceChildren(tag("h3", brief(subject)), track);
   return {
-    item,
     reach(name) {
       const index = steps.findIndex(({ dataset }) => dataset.name === name);
       if (index < 0) return;
@@ -52,27 +53,51 @@ export function showSending(subject) {
   };
 }
 
-function open({ subject, text, actions, hash, time, about }, later, { send, inspect }) {
-  const words = tag("div", "", "letter");
-  if (about) words.append(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
-  words.append(...text.map((line) => tag("p", line)));
+function turnTo(id, fresh = false) {
+  read.add(id);
+  mark(id);
+  const at = latest.findIndex((letter) => idOf(letter) === id);
+  $("page").className = fresh ? "fresh" : "";
+  $("page").replaceChildren(...page(latest[at], latest.slice(0, at)));
+}
 
-  const row = tag("div", "", "actions");
-  for (const action of actions) {
+/** Marks the letter that is open, and those that never were. */
+function mark(id) {
+  open = id;
+  for (const [key, element] of rows) {
+    element.setAttribute("aria-current", key === id);
+    element.classList.toggle("unread", !read.has(key));
+  }
+}
+
+function row(letter) {
+  const parts = [tag("b", letter.subject), tag("time", clock(letter.time)), tag("span", letter.text[0])];
+  return button(parts, () => {
+    turnTo(idOf(letter));
+    $("page").scrollIntoView({ block: "nearest" });
+  });
+}
+
+function page({ subject, text, actions: next, hash, time, about }, later) {
+  const parts = [tag("h3", subject)];
+  if (hash) parts.unshift(postmark(hash, time));
+  if (about) parts.push(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
+  parts.push(...text.map((line) => tag("p", line)));
+
+  const choices = tag("div", "", "actions");
+  for (const action of next) {
     const used = later.some((letter) => letter.about?.subject === action.subject);
     const left = (action.until ?? Infinity) - Date.now();
     if (used || left <= 0) continue;
-    const element = button(action.label, () => send(action.subject));
+    const element = button(action.label, () => actions.send(action.subject, element));
     if (left < Infinity) setTimeout(() => element.remove(), left);
-    row.append(element);
+    choices.append(element);
   }
-  if (about) row.append(button("See what Stellar saw", () => inspect(about), "second"));
-  if (row.children.length) words.append(row);
-
-  const heading = tag("summary", [tag("h3", subject), tag("time", clock(time))]);
-  const letter = tag("details", [heading, words], hash ? "stamped" : "");
-  if (hash) letter.append(postmark(hash, time));
-  return tag("li", letter);
+  if (about) {
+    choices.append(button("See what Stellar saw", () => actions.inspect(about), "second"));
+  }
+  if (choices.children.length) parts.push(choices);
+  return parts;
 }
 
 /** Links to the transaction. The tilt differs by letter, but stays the same. */
@@ -86,9 +111,9 @@ function postmark(hash, time) {
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="47" stroke-width="2.4" />
       <circle cx="50" cy="50" r="30" stroke-width="1.4" />
-      <path id="arc-${hash}" d="M 50 87.5 a 37.5 37.5 0 1 1 .01 0" />
+      <path id="arc" d="M 50 87.5 a 37.5 37.5 0 1 1 .01 0" />
       <text font-size="10.4" letter-spacing="1.1">
-        <textPath href="#arc-${hash}" startOffset="50%">STELLAR TESTNET</textPath>
+        <textPath href="#arc" startOffset="50%">STELLAR TESTNET</textPath>
       </text>
       <text x="50" y="48" font-size="12">${date}</text>
       <text x="50" y="63" font-size="14">${clock(time)}</text>

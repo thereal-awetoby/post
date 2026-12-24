@@ -8,7 +8,15 @@ import { scValToNative, type xdr } from "@stellar/stellar-sdk";
 import { signedBlock } from "../server/dkim.ts";
 import type { Prover } from "../server/prover.ts";
 import { Provider } from "../server/provider.ts";
-import { Sealer, toInputs, toScVal } from "../server/seal.ts";
+import {
+  allCodes,
+  type Codes,
+  commitment,
+  ownCode,
+  Sealer,
+  toInputs,
+  toScVal,
+} from "../server/seal.ts";
 import { Refused, type Stellar } from "../server/stellar.ts";
 
 const PAY_TO = "pay@post.test";
@@ -24,13 +32,9 @@ const stellar = {
 };
 const prover = { prove: async () => Buffer.from([++proofs]) };
 const secret = Buffer.from("a secret");
-const sealer = new Sealer(
-  stellar as unknown as Stellar,
-  "mail",
-  PAY_TO,
-  prover as unknown as Prover,
-  secret,
-);
+const sealerWith = (codes: Codes) =>
+  new Sealer(stellar as unknown as Stellar, "mail", PAY_TO, prover as unknown as Prover, codes);
+const sealer = sealerWith(allCodes(secret));
 
 const write = (subject: string, from = "ada@mail.test", to = PAY_TO) =>
   (/mail\.test>?$/.test(from) ? provider : gmail).write(from, to, subject);
@@ -109,24 +113,38 @@ test("can't be made to read what nobody signed", async () => {
   trusted = true;
 });
 
+test("seals with nothing but the owner's code, if we are gone", async () => {
+  const withCodeOf = (owner: string) =>
+    sealerWith(ownCode(sealer.codeOf(owner), commitment(secret)));
+  const ada = "ada@mail.test";
+  const email = toEmail(write(`Send 5 USDC to ${WALLET}`));
+  const { order } = await sealer.read(email, ada);
+  assert.deepEqual((await withCodeOf(ada).read(email, ada)).order, order);
+  // Someone else's code leads to an account that isn't Ada's.
+  assert.notDeepEqual((await withCodeOf("eve@mail.test").read(email, ada)).order.name, order.name);
+  // Only our secret tells which account belongs to another address.
+  const toTunde = toEmail(write("Send 5 USDC to tunde@mail.test"));
+  await assert.rejects(withCodeOf(ada).read(toTunde, ada), Refused);
+});
+
 test("ties a proof to the key that signed, the address it was sent to and our secret", async () => {
   const circuit = new Noir(JSON.parse(readFileSync("circuit/letter.json", "utf8")));
   const email = toEmail(write("Send 5 USDC to tunde@mail.test"));
-  const inputs = (key = email.key, payTo = PAY_TO, secret = 7n) =>
-    toInputs({ ...email, key }, "ada@mail.test", payTo, secret);
+  const inputs = (key = email.key, payTo = PAY_TO, secret = "ours") =>
+    toInputs({ ...email, key }, "ada@mail.test", payTo, allCodes(Buffer.from(secret)));
   const genuine = inputs();
   await circuit.execute(genuine);
 
   // A forger's letter, with the provider's key on it.
   const forger = Provider.generate("mail.test");
   const forged = { ...toEmail(forger.write("ada@mail.test", PAY_TO, "Cancel")), key: forger.key };
-  const honest = toInputs(forged, "ada@mail.test", PAY_TO, 7n);
+  const honest = toInputs(forged, "ada@mail.test", PAY_TO, allCodes(secret));
   await circuit.execute(honest);
   await assert.rejects(circuit.execute({ ...honest, key: genuine.key }), /constraint/);
 
   const { pay_to } = inputs(email.key, "pay@elsewhere.test");
   await assert.rejects(circuit.execute({ ...genuine, pay_to }), /not to us/);
-  const { secret_commitment } = inputs(email.key, PAY_TO, 8n);
+  const { secret_commitment } = inputs(email.key, PAY_TO, "theirs");
   await assert.rejects(circuit.execute({ ...genuine, secret_commitment }), /wrong secret/);
 });
 

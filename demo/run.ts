@@ -7,7 +7,7 @@
 // The first time, it downloads the program that seals the emails (10 MB).
 
 import { randomBytes } from "node:crypto";
-import { Keypair, Networks } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Networks, Operation } from "@stellar/stellar-sdk";
 import live from "../deployment.json" with { type: "json" };
 import { deploy } from "../server/deploy.ts";
 import { signedBlock } from "../server/dkim.ts";
@@ -17,7 +17,7 @@ import { Prover } from "../server/prover.ts";
 import { Provider } from "../server/provider.ts";
 import { type Answer, Relay } from "../server/relay.ts";
 import { Rounds } from "../server/rounds.ts";
-import { commitment, type Sealed, Sealer, toScVal } from "../server/seal.ts";
+import { allCodes, commitment, ownCode, type Sealed, Sealer, toScVal } from "../server/seal.ts";
 import { Refused, Stellar } from "../server/stellar.ts";
 import { Store } from "../server/store.ts";
 
@@ -98,12 +98,35 @@ for (let waiting = true; waiting; await sleep(2)) {
 
 title("Where that leaves her");
 await email(ADA, "Balance");
+
+const code = reader.codeOf(ADA);
+if (code) {
+  title("She has paid her own Stellar wallet before");
+  const wallet = Keypair.random();
+  const hers = new Stellar(live.rpc, Networks.TESTNET, wallet);
+  await stellar.rpc.fundAddress(wallet.publicKey());
+  const [name, issuer] = (await stellar.read(contracts.usd, "name")).split(":");
+  const trust = await hers.transaction([
+    Operation.changeTrust({ asset: new Asset(name, issuer) }),
+  ]);
+  trust.sign(wallet);
+  await hers.submit(trust);
+  const { messages } = await email(ADA, `Send 1 USDC to ${wallet.publicKey()}`);
+  await email(ADA, messages[0].actions[0].subject);
+
+  title("We are gone. With her account's code, she brings the next email to Stellar herself");
+  const own = ownCode(code, commitment(secret));
+  const sealer = new Sealer(hers, contracts.mail, payTo, await Prover.install(), own);
+  const alone = new Relay(hers, deployment, async () => provider.key, sealer, store, rounds);
+  const letter = provider.write(ADA, payTo, `Send 20 USDC to ${wallet.publicKey()}`);
+  for (const message of (await alone.handle(letter)).messages) show(message);
+}
 process.exit();
 
 /** Seals emails if that works on this machine. */
 async function findReader(): Promise<Reader> {
   try {
-    const sealer = new Sealer(stellar, contracts.mail, payTo, await Prover.install(), secret);
+    const sealer = new Sealer(stellar, contracts.mail, payTo, await Prover.install(), allCodes(secret));
     // The first proof also downloads the public data that proofs are made with.
     const letter = await sealer.read(toEmail(provider.write(ADA, payTo, "Cancel")), ADA);
     await letter.approval();

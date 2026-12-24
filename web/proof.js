@@ -23,7 +23,6 @@ const CHECKS = [
 
 const WHOLE = "/art/seal.webp";
 const BROKEN = "/art/seal-broken.webp";
-new Image().src = BROKEN;
 
 /** The letter on the table. It stays as it was sent, whatever is tried with it. */
 let genuine = null;

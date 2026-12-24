@@ -19,13 +19,19 @@ let chosen = null;
 let latest = null;
 let time = { seconds: 0, left: 0 };
 
+/** Shows the round for loans of this many days. */
+export function chooseTerm(days) {
+  chosen = days;
+  if (latest) showRound(...latest);
+}
+
 export function showTime(seconds, whole) {
   time = { seconds, left: Math.min(1, seconds / whole) };
   $("round").querySelector(".time")?.setAttribute("stroke-dashoffset", EDGE * (1 - time.left));
   const closing = $("round").querySelector(".closing");
   if (closing) closing.textContent = closesIn();
   const dusk = Math.min(1, Math.max(0, (EVENING - time.left) / (EVENING - 0.12)));
-  $("lending").style.setProperty("--dusk", dusk.toFixed(3));
+  $("round").parentElement.style.setProperty("--dusk", dusk.toFixed(3));
 }
 
 function closesIn() {
@@ -67,10 +73,7 @@ export function showRound(overview, account) {
 }
 
 function choice(days, pressed) {
-  const element = button(`${days} days`, () => {
-    chosen = days;
-    showRound(...latest);
-  });
+  const element = button(`${days} days`, () => chooseTerm(days));
   element.setAttribute("aria-pressed", pressed);
   return element;
 }

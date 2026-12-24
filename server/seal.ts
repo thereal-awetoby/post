@@ -58,21 +58,51 @@ const ERRORS: Record<string, number> = {
   "too long": 120,
 };
 
+/** What it takes to find the account that belongs to an address. */
+export interface Codes {
+  /** The code that the account of this address is named with. */
+  of(address: string): bigint;
+  /** What all codes are made from. Only letters that pay an email address need it. */
+  secret: bigint;
+  /** What the mail contract knows about the secret. */
+  commitment: bigint;
+}
+
+/** Everyone's codes, for the relay. */
+export function allCodes(from: Buffer): Codes {
+  const secret = toNumber(from);
+  return {
+    of: (address) => poseidon2Hash([CODE, secret, ...words(normal(address))]),
+    secret,
+    commitment: poseidon2Hash([SECRET, secret]),
+  };
+}
+
+/** The code of one account, for its owner. */
+export const ownCode = (code: string, commitment: Buffer): Codes => ({
+  of: () => toNumber(Buffer.from(code, "hex")),
+  secret: 0n,
+  commitment: toNumber(commitment),
+});
+
 export class Sealer implements Reader {
   readonly #circuit = new Noir(JSON.parse(readFileSync("circuit/letter.json", "utf8")));
   readonly #stellar: Stellar;
   readonly #mail: string;
   readonly #payTo: string;
   readonly #prover: Prover;
-  readonly #secret: bigint;
+  readonly #codes: Codes;
 
-  /** `secret` is what the codes of all accounts are made from. */
-  constructor(stellar: Stellar, mail: string, payTo: string, prover: Prover, secret: Buffer) {
+  constructor(stellar: Stellar, mail: string, payTo: string, prover: Prover, codes: Codes) {
     this.#stellar = stellar;
     this.#mail = mail;
     this.#payTo = payTo;
     this.#prover = prover;
-    this.#secret = toNumber(secret);
+    this.#codes = codes;
+  }
+
+  codeOf(address: string): string {
+    return toBytes(this.#codes.of(address)).toString("hex");
   }
 
   async read(email: Email, from: string): Promise<Letter> {
@@ -100,7 +130,7 @@ export class Sealer implements Reader {
   async #execute(email: Email, from: string) {
     if (email.headers.length > MAX_BLOCK || from.length > MAX_ADDRESS) throw refusal("too long");
     try {
-      const inputs = toInputs(email, from, this.#payTo, this.#secret);
+      const inputs = toInputs(email, from, this.#payTo, this.#codes);
       const { witness, returnValue } = await this.#circuit.execute(inputs);
       return { witness, facts: returnValue as unknown as Facts };
     } catch (error) {
@@ -163,7 +193,7 @@ class SealedLetter implements Letter {
 }
 
 /** What the circuit takes: see `main` in circuit/src/main.nr. */
-export function toInputs(email: Email, from: string, payTo: string, secret: bigint) {
+export function toInputs(email: Email, from: string, payTo: string, codes: Codes) {
   const { headers, key, signature } = email;
   const modulus = toNumber(key);
   return {
@@ -173,17 +203,16 @@ export function toInputs(email: Email, from: string, payTo: string, secret: bigi
     modulus: split(modulus, 120n, 18),
     // Lets the circuit divide by the modulus.
     reduction: split((1n << 4102n) / modulus, 120n, 18),
-    code: toHex(poseidon2Hash([CODE, secret, ...words(normal(from))])),
-    secret: toHex(secret),
+    code: toHex(codes.of(from)),
+    secret: toHex(codes.secret),
     key: split(modulus, 240n, 9),
     pay_to: words(payTo).map(toHex),
-    secret_commitment: toHex(poseidon2Hash([SECRET, secret])),
+    secret_commitment: toHex(codes.commitment),
   };
 }
 
 /** What the mail contract has to know about the secret. */
-export const commitment = (secret: Buffer) =>
-  toBytes(poseidon2Hash([SECRET, toNumber(secret)]));
+export const commitment = (secret: Buffer) => toBytes(allCodes(secret).commitment);
 
 export function toScVal(letter: Sealed): xdr.ScVal {
   return variant(

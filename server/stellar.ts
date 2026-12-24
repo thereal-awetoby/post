@@ -41,10 +41,16 @@ export class Refused extends Error {
  * These leave no trace, so it is safe to try again.
  */
 class Overtaken extends Error {}
+
+/** A call that someone else would have to sign. */
+export class NotOurs extends Error {}
 const ATTEMPTS = 3;
 
 /** How long an approval stays valid while the transaction is on its way. */
 const VALID_LEDGERS = 60;
+
+/** What Stellar calls the approval of whoever sends the transaction. */
+const OUR_OWN = "sorobanCredentialsSourceAccount";
 
 export class Stellar {
   readonly rpc: rpc.Server;
@@ -127,6 +133,8 @@ export class Stellar {
       // This time Stellar runs the account's own check.
       simulation = await this.#simulate(transaction);
       letter.report?.("checked");
+    } else if (simulation.result?.auth.some(({ credentials }) => credentials.type !== OUR_OWN)) {
+      throw new NotOurs("someone else has to sign this");
     }
 
     return this.#finish(transaction, simulation);
