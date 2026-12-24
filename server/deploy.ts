@@ -3,19 +3,20 @@
 // (`npm run deploy`) and by the demo, which makes its own copy every time.
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { Address, Asset, type Keypair, Operation, xdr } from "@stellar/stellar-sdk";
 import { address, bytes, i128, record, type Stellar, u64 } from "./stellar.ts";
 
 export interface Deployment {
   rpc: string;
   passphrase: string;
-  /** Where people send their emails. */
+  /** Where people send their emails, in lower case. */
   payTo: string;
   roundSeconds: number;
   daySeconds: number;
-  contracts: Record<"mail" | "auction" | "faucet" | "usd" | "fund", string>;
+  contracts: Record<"mail" | "seal" | "auction" | "faucet" | "usd" | "fund", string>;
   /** Hashes of the contract code, which is stored on the ledger once. */
-  wasm: Record<"account" | "auction" | "faucet" | "mail", string>;
+  wasm: Record<"account" | "auction" | "faucet" | "mail" | "seal", string>;
 }
 
 export interface Options {
@@ -26,6 +27,8 @@ export interface Options {
   keyDelay: number;
   /** Manages the list of provider keys. */
   admin: string;
+  /** Hash of the secret that account codes are made from: see seal.ts. */
+  secretCommitment: Buffer;
   /** Provider keys to trust from the start. */
   keys: { domain: string; key: Buffer }[];
   /** Holds fund tokens and borrows against them. */
@@ -59,6 +62,7 @@ export async function deploy(stellar: Stellar, options: Options): Promise<Deploy
     }),
     i128(USD),
   ]);
+  const seal = await create(stellar, wasm.seal, [bytes(readFileSync("circuit/letter.vk"))]);
   const mail = await create(stellar, wasm.mail, [
     record({
       account_wasm: bytes(Buffer.from(wasm.account, "hex")),
@@ -66,8 +70,10 @@ export async function deploy(stellar: Stellar, options: Options): Promise<Deploy
       auction: address(auction),
       daily_limit: i128(50n * USD),
       key_delay: u64(BigInt(options.keyDelay)),
-      pay_to: bytes(Buffer.from(payTo.toLowerCase())),
+      pay_to: bytes(Buffer.from(payTo)),
       relay: address(operator),
+      seal: address(seal),
+      secret_commitment: bytes(options.secretCommitment),
       usd: address(tokens.usd),
     }),
     xdr.ScVal.scvVec(
@@ -90,7 +96,7 @@ export async function deploy(stellar: Stellar, options: Options): Promise<Deploy
     payTo,
     roundSeconds,
     daySeconds,
-    contracts: { mail, auction, faucet, ...tokens },
+    contracts: { mail, seal, auction, faucet, ...tokens },
     wasm,
   };
 }

@@ -27,5 +27,8 @@ export function link(label, url) {
 export const clock = (time) =>
   new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+/** What an email says, without the long code of a confirm email. */
+export const brief = (subject) => subject.replace(/^(confirm) .*/i, "$1");
+
 /** Rates come in hundredths of a percent. */
 export const percent = (rate) => `${(rate / 100).toFixed(2)}%`;

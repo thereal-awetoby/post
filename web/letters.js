@@ -1,6 +1,6 @@
 // The inbox: the newest answer is open, the ones before it are one line each.
 
-import { $, button, clock, EXPLORER, link, tag } from "./dom.js";
+import { $, brief, button, clock, EXPLORER, link, tag } from "./dom.js";
 
 /** Letters that have been on screen, so that only new ones are stamped. */
 const seen = new Set();
@@ -28,7 +28,7 @@ export function showLetters(letters, { send, inspect, old }) {
 
 export function showSending(subject) {
   $("empty").hidden = true;
-  const item = tag("li", tag("p", `${subject}: on its way to Stellar…`), "sending");
+  const item = tag("li", tag("p", `${brief(subject)}: on its way to Stellar…`), "sending");
   $("letters").prepend(item);
   shown = "";
   return item;
@@ -36,7 +36,7 @@ export function showSending(subject) {
 
 function open({ subject, text, actions, hash, time, about }, later, { send, inspect }) {
   const words = tag("div", "", "letter");
-  if (about) words.append(tag("p", `You wrote: ${about.subject}`, "about"));
+  if (about) words.append(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
   words.append(...text.map((line) => tag("p", line)));
 
   const row = tag("div", "", "actions");
@@ -48,7 +48,7 @@ function open({ subject, text, actions, hash, time, about }, later, { send, insp
     if (left < Infinity) setTimeout(() => element.remove(), left);
     row.append(element);
   }
-  if (about) row.append(button("See the signed email", () => inspect(about, hash), "link"));
+  if (about) row.append(button("See what Stellar saw", () => inspect(about), "second"));
   if (row.children.length) words.append(row);
 
   const heading = tag("summary", [tag("h4", subject), tag("time", clock(time))]);

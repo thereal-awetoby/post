@@ -1,15 +1,23 @@
 @font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/font/atkinson-hyperlegible-next.woff2") format("woff2");
-  font-weight: 200 800;
+  font-family: "Instrument Sans";
+  src: url("/font/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
 
-/* Drawn after the letters that the Romans cut in stone. */
+/* Drawn after the letters that the Romans cut in stone. Its zeros look like the
+   letter O, so the figures come from another typeface of the same kind. */
 @font-face {
   font-family: Marcellus;
   src: url("/font/marcellus.woff2") format("woff2");
   font-display: swap;
+}
+
+@font-face {
+  font-family: Figures;
+  src: url("/font/castoro-titling.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+25, U+2C, U+2E, U+30-39;
 }
 
 :root {
@@ -24,7 +32,7 @@
   --blue: #0b3fd1;
   --red: #b3151c;
   --alarm: #ff8a80;
-  --display: Marcellus, "Palatino Linotype", Palatino, serif;
+  --display: Figures, Marcellus, "Palatino Linotype", Palatino, serif;
   --gap: clamp(2.5rem, 7vw, 7rem);
   --edge: max(clamp(1.125rem, 4.5vw, 4rem), (100vw - 76rem) / 2);
 }
@@ -42,7 +50,7 @@ body {
   overflow-x: clip;
   background: var(--night);
   color: #fff;
-  font: 400 1.0625rem/1.55 "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  font: 400 1.0625rem/1.55 "Instrument Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -77,7 +85,17 @@ ol {
 
 a {
   color: inherit;
-  text-underline-offset: 0.2em;
+  text-decoration: none;
+}
+
+/* Only links inside a sentence need a line to be found. */
+p a {
+  text-decoration: underline 1px rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.25em;
+}
+
+a:hover {
+  color: var(--gold);
 }
 
 [hidden] {
@@ -118,11 +136,40 @@ button:disabled {
   cursor: default;
 }
 
-.link {
-  padding: 0;
+a.button {
+  color: var(--ink);
+}
+
+.second {
+  padding: calc(0.75rem - 1px) 1.375rem;
+  border: 1px solid var(--line);
+  transition: border-color 0.2s;
+}
+
+.second:hover:enabled {
+  border-color: currentColor;
+}
+
+/* Small buttons that fill something in. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.chips button {
+  padding: 0.5rem 0.9375rem;
+  border: 1px solid rgb(170 192 255 / 0.4);
   text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.chips button:hover:enabled {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 /* The scene stays where it is while the page moves over it. See scene.js. */
@@ -192,14 +239,6 @@ nav {
   display: flex;
   align-items: center;
   gap: 2rem;
-}
-
-header a {
-  text-decoration: none;
-}
-
-nav a:not(.button):hover {
-  text-decoration: underline;
 }
 
 nav .button {
@@ -296,9 +335,10 @@ main {
 }
 
 .title p {
-  max-width: 36rem;
+  max-width: 46rem;
   color: var(--soft);
   font-size: 1.1875rem;
+  text-wrap: balance;
 }
 
 h3 {
@@ -312,7 +352,8 @@ h3 {
   font-weight: 600;
 }
 
-h3 span {
+h3 span,
+h3 a {
   color: var(--soft);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -361,8 +402,9 @@ h3 span {
   padding-bottom: 0.4375rem;
   border: 6px solid #fff;
   background:
-    linear-gradient(transparent 55%, rgb(6 13 36 / 0.85)),
-    url("/art/vault-small.webp") 50% / 150% auto,
+    linear-gradient(transparent 60%, rgb(6 13 36 / 0.9) 82%),
+    url("/art/star.svg") 50% 34% / 1.375rem no-repeat,
+    url("/art/vault-small.webp") 50% 30% / 185% auto,
     #14347c;
   background-clip: padding-box;
   color: #fff;
@@ -406,14 +448,14 @@ h3 span {
   outline-offset: -2px;
 }
 
-.paper button:not(.link) {
+.paper button {
   padding: 0.625rem 1.375rem;
   background: var(--blue);
   color: #fff;
   font-weight: 700;
 }
 
-.paper button:not(.link):hover:enabled {
+.paper button:hover:enabled {
   background: var(--ink);
 }
 
@@ -421,26 +463,29 @@ h3 span {
   margin: 0.5rem;
 }
 
-#steps {
-  counter-reset: step;
-  margin-block: 1.25rem 3rem;
+#steps-title {
+  margin-block: 1.75rem 0.75rem;
+  color: var(--soft);
 }
 
-#steps li {
-  display: flex;
-  gap: 0.875rem;
-  padding-block: 0.25rem;
+#steps {
+  counter-reset: step;
+  margin-bottom: 3.5rem;
+}
+
+#steps button::before {
+  margin-right: 0.625rem;
+  color: var(--soft);
+  content: counter(step);
   counter-increment: step;
 }
 
-#steps li::before {
-  width: 1rem;
+#steps .done button {
+  border-color: var(--line);
   color: var(--soft);
-  content: counter(step);
-  text-align: right;
 }
 
-#steps .done::before {
+#steps .done button::before {
   color: var(--gold);
   content: "✓";
 }
@@ -546,23 +591,22 @@ summary::after {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.375rem;
-  margin-top: 1.25rem;
+  gap: 0.625rem;
+  margin-top: 1.375rem;
 }
 
-.paper .link,
-details .link {
-  color: var(--blue);
+details .second {
+  border-color: rgb(11 20 51 / 0.25);
 }
 
-details button:not(.link) {
-  padding: 0.625rem 1.375rem;
+details button:not(.second) {
+  padding: 0.75rem 1.375rem;
   background: var(--blue);
   color: #fff;
   font-weight: 700;
 }
 
-details button:not(.link):hover:enabled {
+details button:not(.second):hover:enabled {
   background: var(--ink);
 }
 
@@ -653,18 +697,18 @@ details button:not(.link):hover:enabled {
 }
 
 .ledger,
-.proof > div:last-child {
+.ruled {
   position: relative;
   display: grid;
 }
 
-.proof > div:last-child {
+.ruled {
   align-content: start;
 }
 
 /* The rule between the columns. */
 .ledger::before,
-.proof > div:last-child::before {
+.ruled::before {
   position: absolute;
   inset-block: 0;
   left: calc(var(--gap) / -2);
@@ -673,7 +717,7 @@ details button:not(.link):hover:enabled {
 }
 
 .ledger::after,
-.proof > div:last-child::after {
+.ruled::after {
   position: absolute;
   top: -2px;
   left: calc(var(--gap) / -2 - 2px);
@@ -690,8 +734,9 @@ details button:not(.link):hover:enabled {
 }
 
 .balance small {
-  margin-left: 0.2em;
-  font: 1.125rem/1 "Atkinson Hyperlegible Next", sans-serif;
+  margin-left: 0.625rem;
+  color: var(--soft);
+  font: 1.125rem/1 "Instrument Sans", sans-serif;
   letter-spacing: 0;
 }
 
@@ -809,36 +854,104 @@ details button:not(.link):hover:enabled {
   font-weight: 400;
 }
 
-/* The signed email, and the contract's answer to it. */
+/* The email, what Stellar saw of it, and the contract's answer. */
 
 .proof {
+  row-gap: 6rem;
   background: rgb(6 13 36 / 0.94);
 }
 
-#hand-in .paper {
-  position: relative;
-  padding: 1.75rem 1.75rem 3.5rem;
+.proof .title {
+  margin-bottom: -2.5rem;
 }
 
-textarea {
-  display: block;
-  width: 100%;
-  max-height: 27rem;
-  border: 0;
-  background: none;
-  color: inherit;
+.proof .paper {
+  height: 29rem;
+  margin-top: 1.5rem;
+  padding: 1.75rem;
   font: 0.875rem/1.65 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+/* The provider's signature is the least interesting part, so it may run off. */
+#original {
+  overflow: hidden;
+  white-space: pre-wrap;
   word-break: break-all;
-  resize: none;
-  field-sizing: content;
-  mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
+}
+
+#letter {
+  position: relative;
+}
+
+#sealed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.375rem 1.25rem;
+}
+
+#sealed p {
+  grid-column: 1 / -1;
+  max-width: 26rem;
+  font: 1.0625rem/1.55 "Instrument Sans", sans-serif;
+}
+
+#sealed dt {
+  color: var(--faded);
+}
+
+#sealed dd {
+  overflow-wrap: anywhere;
+}
+
+#sealed .long {
+  height: 8.25rem;
+  white-space: pre-line;
+  word-break: break-all;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+
+#sealed .changed {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.address {
+  white-space: nowrap;
+}
+
+/* A name, blacked out. */
+.bar {
+  display: inline-block;
+  width: 9ch;
+  height: 1.2em;
+  background: var(--ink);
+  vertical-align: text-bottom;
+}
+
+.fresh .bar {
+  animation: black-out 0.3s 0.3s ease-out backwards;
+}
+
+.fresh .seal {
+  animation: stamp 0.22s 0.7s ease-in backwards;
+}
+
+@keyframes black-out {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
 }
 
 .seal {
   position: absolute;
-  right: -2.75rem;
-  bottom: -4.25rem;
-  width: 12rem;
+  right: -2.5rem;
+  bottom: -4.5rem;
+  width: 11.5rem;
   height: auto;
   filter: drop-shadow(0 0.75rem 0.75rem rgb(0 2 14 / 0.5));
 }
@@ -862,25 +975,13 @@ textarea {
   }
 }
 
+.proof h3 + p {
+  margin-top: 1rem;
+  color: var(--soft);
+}
+
 #tricks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-block: 1.75rem;
-}
-
-#tricks button {
-  padding: 0.5rem 1rem;
-  border: 1px solid rgb(170 192 255 / 0.5);
-}
-
-#tricks button:hover:enabled {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-
-#hand-in .link {
-  margin-left: 1.5rem;
+  margin-top: 1.25rem;
 }
 
 #checks {
@@ -934,32 +1035,78 @@ textarea {
 /* The rest is for reading. */
 
 .reading {
-  row-gap: 5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3.5rem clamp(2rem, 4vw, 4rem);
   background: linear-gradient(rgb(6 13 36 / 0.94) calc(100% - 22rem), transparent);
   padding-bottom: 22rem;
 }
 
-.reading h2 {
-  font-size: 2.125rem;
+.reading > h2,
+.path {
+  grid-column: 1 / -1;
 }
 
-.reading h2 ~ * {
-  margin-top: 1rem;
-  color: #dbe3fb;
-}
-
-.reading ol,
+.reading p,
 .reading ul {
-  padding-left: 1.25rem;
+  margin-top: 0.875rem;
+  color: #d3dcf7;
+}
+
+.reading ul {
+  padding-left: 1.125rem;
   list-style: disc;
 }
 
-.reading ol {
-  list-style: decimal;
+.reading ul li + li {
+  margin-top: 0.5rem;
 }
 
-.reading li + li {
-  margin-top: 0.625rem;
+/* The way of an email, as a line with four stops. */
+
+.path {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: inherit;
+  margin-bottom: 2rem;
+}
+
+.path li {
+  position: relative;
+  padding-top: 1.75rem;
+}
+
+.path li::before {
+  position: absolute;
+  top: 0;
+  right: calc(clamp(2rem, 4vw, 4rem) * -1);
+  left: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.45);
+  content: "";
+}
+
+.path li:last-child::before {
+  right: 0;
+}
+
+.path li::after {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  content: "";
+}
+
+.path h3 {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  font: 1.625rem/1.2 var(--display);
+}
+
+.path p {
+  max-width: 22rem;
 }
 
 /* Back on the floor of the vault. */
@@ -1001,7 +1148,7 @@ footer section {
 }
 
 footer h2 {
-  font: 600 1.0625rem/1.4 "Atkinson Hyperlegible Next", sans-serif;
+  font: 600 1.0625rem/1.4 "Instrument Sans", sans-serif;
   letter-spacing: 0;
 }
 
@@ -1009,8 +1156,9 @@ footer ul {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.375rem 1.75rem;
+  gap: 0.375rem 2rem;
   margin-top: 0.75rem;
+  color: var(--soft);
 }
 
 @media (max-width: 62rem) {
@@ -1025,14 +1173,42 @@ footer ul {
     padding-bottom: 20rem;
   }
 
+  /* On its side, the way of an email runs down the page. */
+  .path {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .path li {
+    padding: 0 0 2rem 1.75rem;
+  }
+
+  .path li::before,
+  .path li:last-child::before {
+    top: 0.5rem;
+    right: auto;
+    bottom: -0.5rem;
+    border: 0;
+    border-left: 1px solid rgb(255 255 255 / 0.45);
+  }
+
+  .path li:last-child::before {
+    content: none;
+  }
+
+  .path li::after {
+    top: 0.625rem;
+    left: -3px;
+  }
+
   .seal {
     right: -0.25rem;
   }
 
   .ledger::before,
   .ledger::after,
-  .proof > div:last-child::before,
-  .proof > div:last-child::after {
+  .ruled::before,
+  .ruled::after {
     content: none;
   }
 }
@@ -1102,31 +1278,48 @@ footer ul {
     width: 5.5rem;
   }
 
-  #hand-in .paper {
-    padding: 1.25rem 1.125rem 5.5rem;
+  .proof {
+    row-gap: 4.5rem;
   }
 
-  /* Phones zoom in on smaller text when you tap it. */
-  textarea {
-    font-size: 1rem;
+  .proof .paper {
+    position: relative;
+    height: auto;
+    max-height: 26rem;
+    padding: 1.25rem 1.125rem;
+    font-size: 0.8125rem;
+  }
+
+  #original::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: 5rem;
+    background: linear-gradient(transparent, var(--paper) 80%);
+    content: "";
+  }
+
+  #sealed {
+    column-gap: 0.875rem;
   }
 
   .seal {
     bottom: -3.5rem;
-    width: 9rem;
-  }
-
-  #tricks {
-    padding-top: 2.5rem;
-  }
-
-  #hand-in .link {
-    display: block;
-    margin: 1rem 0 0;
+    width: 8rem;
   }
 
   #verdict .stamp {
     font-size: 1.0625rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  #sealed {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  #sealed dd {
+    margin-bottom: 0.375rem;
   }
 }
 

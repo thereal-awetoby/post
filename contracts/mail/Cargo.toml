@@ -15,5 +15,6 @@ soroban-sdk = { workspace = true }
 [dev-dependencies]
 post-account = { path = "../account" }
 post-auction = { path = "../auction" }
+post-seal = { path = "../seal" }
 rsa = { version = "0.9", features = ["sha2"] }
 soroban-sdk = { workspace = true, features = ["testutils"] }

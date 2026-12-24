@@ -2,7 +2,7 @@
 
 import { $, button, clock, EXPLORER, link, percent, tag } from "./dom.js";
 import { showLetters, showSending } from "./letters.js";
-import { preview, showOriginal, showVerdict } from "./proof.js";
+import { preview, setUpTricks, showEmail } from "./proof.js";
 import { showRound, showTime } from "./round.js";
 import { post, setRound } from "./scene.js";
 
@@ -14,6 +14,7 @@ const STEPS = [
 ];
 const CONTRACTS = {
   mail: "Email accounts",
+  seal: "Proof checker",
   auction: "Lending auction",
   usd: "Test dollars",
   fund: "Test Treasury fund",
@@ -27,14 +28,14 @@ let waiting = false;
 
 $("from").textContent = guest;
 $("steps").append(
-  ...STEPS.map((subject) => tag("li", button(subject, () => compose(subject), "link"))),
+  ...STEPS.map((subject) => tag("li", button(subject, () => compose(subject)))),
 );
 $("compose").addEventListener("submit", (event) => {
   event.preventDefault();
   send($("subject").value);
 });
 $("subject").addEventListener("input", showPreview);
-$("hand-in").addEventListener("submit", handIn);
+setUpTricks(ask);
 
 await refresh(true);
 setInterval(refresh, REFRESH);
@@ -80,7 +81,8 @@ async function send(subject) {
   const sending = showSending(subject);
   sending.scrollIntoView({ block: "nearest" });
 
-  const answer = await api("POST", "/api/practice", JSON.stringify({ address: guest, subject }));
+  const email = { address: guest, subject, after: newest() };
+  const answer = await api("POST", "/api/practice", JSON.stringify(email));
   sending.remove();
   busy(false);
   if (answer.error) {
@@ -92,23 +94,18 @@ async function send(subject) {
   refresh();
 }
 
-async function handIn(event) {
-  event.preventDefault();
-  if (waiting) return;
+/** Asks the contract what it makes of a sealed letter. */
+async function ask(letter) {
   busy(true);
-  const answer = await api("POST", "/api/email", $("original").value);
+  const answer = await api("POST", "/api/letter", JSON.stringify(letter));
   busy(false);
-  showVerdict(answer);
-  if ($("verdict").getBoundingClientRect().bottom > innerHeight) {
-    $("verdict").scrollIntoView({ block: "center" });
-  }
-  refresh();
+  return answer;
 }
 
 /** One thing at a time, because each email changes what the next one can do. */
 function busy(yes) {
   waiting = yes;
-  for (const element of document.querySelectorAll("form button, .actions button")) {
+  for (const element of document.querySelectorAll("form button, .actions button, #tricks button")) {
     element.disabled = yes;
   }
 }
@@ -116,7 +113,7 @@ function busy(yes) {
 async function refresh(first = false) {
   const [round, box] = await Promise.all([
     api("GET", "/api/overview"),
-    api("GET", `/api/practice?address=${encodeURIComponent(guest)}`),
+    api("GET", `/api/practice?address=${encodeURIComponent(guest)}&after=${newest()}`),
   ]);
   if (!round.error) showOverview(round);
   if (!box.error && !waiting) showMailbox(box, first === true);
@@ -126,22 +123,27 @@ async function refresh(first = false) {
   }
 }
 
+/** When our newest letter came. We only ask for later ones. */
+function newest() {
+  return mailbox.letters[0]?.time ?? 0;
+}
+
 function showMailbox(box, old = false) {
-  const last = mailbox.letters.find(({ about }) => about);
-  mailbox = box;
-  showLetters(box.letters, { send, inspect, old });
+  const arrived = box.letters.filter(({ time }) => time > newest());
+  mailbox = { account: box.account, letters: [...arrived, ...mailbox.letters] };
+  showLetters(mailbox.letters, { send, inspect, old });
   showAccount(box.account);
   if (overview) showRound(overview, box.account);
   for (const [index, item] of [...$("steps").children].entries()) {
     item.classList.toggle("done", isDone(STEPS[index]));
   }
-  const newest = box.letters.find(({ about }) => about);
-  if (newest && newest.time !== last?.time) showOriginal(newest.about, newest.hash);
+  const answer = arrived.find(({ about }) => about);
+  if (answer) showEmail(answer.about);
 }
 
 /** Puts an earlier email back on the table. */
-function inspect(about, hash) {
-  showOriginal(about, hash);
+function inspect(about) {
+  showEmail(about);
   $("proof").scrollIntoView();
 }
 
@@ -157,6 +159,7 @@ function nextStep() {
 }
 
 function showAccount(account) {
+  $("explorer").hidden = !account;
   if (!account) {
     $("account").replaceChildren(
       tag("p", "Your first email opens it, with 200 test dollars to try things with."),
@@ -178,8 +181,8 @@ function showAccount(account) {
   $("account").replaceChildren(
     tag("p", [account.balance, tag("small", "USDC")], "balance"),
     tag("ul", positions, "positions"),
-    tag("p", link("See this account on Stellar", `${EXPLORER}/contract/${account.account}`)),
   );
+  $("explorer").href = `${EXPLORER}/contract/${account.account}`;
 }
 
 function showOverview(now) {
@@ -194,7 +197,7 @@ function showOverview(now) {
       ? [
           "You can also write from your own Gmail, to ",
           link(now.payTo, `mailto:${now.payTo}?subject=Balance`),
-          ". Your address and subject line will be public on the test network.",
+          ". Only we and your mail provider see your address.",
         ]
       : ["Our address for real email isn't switched on yet."]),
   );

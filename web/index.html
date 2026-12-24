@@ -84,10 +84,12 @@
             required
           />
           <button>Send</button>
-          <!-- What the network charges for a payment. We pay it. -->
-          <div class="postage" aria-hidden="true"><span>0.02 XLM</span></div>
+          <div class="postage" title="What the network charges for a payment. We pay it.">
+            <span>0.01 XLM</span>
+          </div>
         </form>
-        <ol id="steps" aria-label="Emails to try, in this order"></ol>
+        <p id="steps-title">Try these, in this order</p>
+        <ol id="steps" class="chips" aria-labelledby="steps-title"></ol>
 
         <h3 id="inbox-title">Your inbox</h3>
         <p id="problem" role="alert" hidden></p>
@@ -100,7 +102,7 @@
 
       <div class="ledger">
         <section aria-labelledby="account-title">
-          <h3 id="account-title">Your account</h3>
+          <h3 id="account-title">Your account <a id="explorer" hidden>See it on Stellar</a></h3>
           <div id="account"></div>
         </section>
         <section aria-labelledby="round-title">
@@ -114,53 +116,65 @@
       <div class="title">
         <h2>The email is the signature</h2>
         <p>
-          Your mail provider signs these lines, and that signature is what approves the payment.
-          Change anything in them and the contract refuses.
+          Your mail provider signs your email, and that is what approves the payment. Stellar never
+          gets to see it. It gets a proof of what you asked for, with every name left out.
         </p>
       </div>
-      <form id="hand-in">
-        <div class="paper">
-          <textarea
-            id="original"
-            aria-label="The signed email"
-            rows="17"
-            spellcheck="false"
-            autocapitalize="off"
-            required
-          ></textarea>
+      <div>
+        <h3>Your email</h3>
+        <pre class="paper" id="original" tabindex="0"></pre>
+      </div>
+      <div>
+        <h3>What goes on Stellar</h3>
+        <div class="paper" id="letter">
+          <dl id="sealed" aria-live="polite"></dl>
           <img class="seal" id="seal" src="/art/seal.webp" width="560" height="560" alt="" />
         </div>
-        <ul id="tricks" aria-label="Ways to cheat"></ul>
-        <button class="button">Hand it to the contract</button>
-        <button type="button" class="link" id="restore" hidden>Undo my changes</button>
-      </form>
+      </div>
       <div>
+        <h3>Try to cheat</h3>
+        <p id="bait"></p>
+        <ul id="tricks" class="chips" aria-label="Ways to cheat"></ul>
+      </div>
+      <div class="ruled">
         <h3>What the contract checks <span id="verdict" role="status"></span></h3>
         <ol id="checks" aria-live="polite"></ol>
-        <p>Then it approves the one call that the subject asks for, and nothing else.</p>
+        <p>Then it approves the one call that the email asks for, and nothing else.</p>
       </div>
     </section>
 
     <div class="reading" id="how">
-      <section>
-        <h2>How it works</h2>
-        <ol>
-          <li>You send an email. The subject line says what to do.</li>
-          <li>Your mail provider signs it, as it does with all your mail.</li>
-          <li>
-            Your account on Stellar checks that signature, and that the email asks for exactly this
-            payment. Then the money moves, and that email can't be used again.
-          </li>
-        </ol>
-        <p>
-          Your account is a normal Stellar account, with an address that follows from your email
-          address. Money can be sent to it before you have ever written to us.
-        </p>
-        <p>The first time you pay someone new, we ask you to confirm with a second email.</p>
-      </section>
+      <h2>How it works</h2>
+      <ol class="path">
+        <li>
+          <h3>You send an email</h3>
+          <p>
+            The subject line says what to do. The first time you pay someone new, we ask you to
+            confirm with a second email.
+          </p>
+        </li>
+        <li>
+          <h3>Your mail provider signs it</h3>
+          <p>It does that with all your mail, so there is nothing to install or set up.</p>
+        </li>
+        <li>
+          <h3>We seal it</h3>
+          <p>
+            Our server turns it into a zero-knowledge proof. It says that there is such an email and
+            what it asks for, but not who wrote it.
+          </p>
+        </li>
+        <li>
+          <h3>Your account checks the proof</h3>
+          <p>
+            It's a normal Stellar account that takes the proof as its signature, for exactly this
+            payment and only once.
+          </p>
+        </li>
+      </ol>
 
       <section>
-        <h2>Who it's for</h2>
+        <h3>Who it's for</h3>
         <p>
           <b>Savers.</b> In
           <a href="https://press.opera.com/2026/12/10/state-of-mobile-web-africa-2026/"
@@ -177,7 +191,7 @@
       </section>
 
       <section>
-        <h2>What you have to trust</h2>
+        <h3>What you have to trust</h3>
         <ul>
           <li>Your mail provider. It could write emails in your name.</li>
           <li>Your inbox. Whoever can send from it can use your account.</li>
@@ -185,15 +199,20 @@
             Our list of the providers' public keys. A wrong key would let someone forge emails, so
             new ones are public and wait a day before they count.
           </li>
+          <li>
+            The proofs. Our circuit and the libraries it needs are new, and haven't been fully
+            audited.
+          </li>
         </ul>
         <p>
-          You don't have to trust our server. It can lose or delay an email, but it can't change one
-          or move your money. If it never picks yours up, you can paste the original above.
+          Our server reads the headers of your emails and knows whose account is whose. It can lose
+          or delay an email, but it can't change one or move your money. If it goes silent for 30
+          days, the contract lets anyone do its job.
         </p>
       </section>
 
       <section>
-        <h2>What isn't real yet</h2>
+        <h3>What isn't real yet</h3>
         <ul>
           <li>The dollars, and the Treasury tokens that borrowers lock, are test tokens we made.</li>
           <li>The borrower is a program of ours.</li>
@@ -201,7 +220,7 @@
             A day lasts <span id="day"></span> seconds, so a 30-day loan takes
             <span id="month"></span> minutes.
           </li>
-          <li>Email addresses and amounts are visible to everyone on the test network.</li>
+          <li>Amounts aren't hidden, and neither is which account pays which.</li>
           <li id="real-email"></li>
         </ul>
       </section>

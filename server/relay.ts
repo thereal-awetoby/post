@@ -8,13 +8,14 @@ import { xdr } from "@stellar/stellar-sdk";
 import { type Deployment, sha256 } from "./deploy.ts";
 import { readHeaders, type SignedBlock, signedBlock } from "./dkim.ts";
 import type { LookUpKey } from "./keys.ts";
+import type { Letter, Reader } from "./letter.ts";
+import { Limit } from "./limit.ts";
 import * as say from "./messages.ts";
 import type { Rounds } from "./rounds.ts";
+import type { Sealed } from "./seal.ts";
 import {
   address,
   bytes,
-  type Email,
-  emailToScVal,
   i128,
   Refused,
   type Sent,
@@ -24,16 +25,10 @@ import {
 } from "./stellar.ts";
 import type { Store } from "./store.ts";
 
-/** What the mail contract makes of an email. */
-interface Order {
-  name: Buffer;
-  account: string;
-  action:
-    | ["Balance"]
-    | ["Cancel"]
-    | ["Send", string, bigint]
-    | ["Lend", number, bigint, number]
-    | ["Confirm", Buffer];
+export interface Answer {
+  messages: say.Message[];
+  /** What the ledger got to see of the email, if it was used for something. */
+  sealed?: Sealed;
 }
 
 const NEEDS_CONFIRM = 123;
@@ -42,38 +37,37 @@ export class Relay {
   readonly #stellar: Stellar;
   readonly #deployment: Deployment;
   readonly #lookUpKey: LookUpKey;
+  readonly #reader: Reader;
   readonly #store: Store;
   readonly #rounds: Rounds;
+  readonly #limit = new Limit(30, 600);
 
   constructor(
     stellar: Stellar,
     deployment: Deployment,
     lookUpKey: LookUpKey,
+    reader: Reader,
     store: Store,
     rounds: Rounds,
   ) {
     this.#stellar = stellar;
     this.#deployment = deployment;
     this.#lookUpKey = lookUpKey;
+    this.#reader = reader;
     this.#store = store;
     this.#rounds = rounds;
   }
 
   /**
-   * Asks the mail contract about a raw email, without acting on it. Returns the
-   * number of the error it gives, 0 if there is no signature to ask about, or
-   * null if the contract accepts it.
+   * Asks the mail contract about a letter, without acting on it. Returns the
+   * number of the error it gives, or null if it would accept the letter.
    */
-  async refusalOf(raw: Buffer): Promise<number | null> {
-    const signed = signedBlock(raw);
-    const key = signed && (await this.#lookUpKey(signed.domain, signed.selector));
-    if (!signed || !key || signed.signature.length !== 256) return 0;
-    const email = { headers: signed.block, key, signature: signed.signature };
+  async refusalOf(letter: xdr.ScVal): Promise<number | null> {
     try {
-      await this.#read("mail", "read", emailToScVal(email));
+      await this.#read("mail", "read", letter);
       return null;
     } catch (error) {
-      if (error instanceof Refused) return error.codes[0] ?? 0;
+      if (error instanceof Refused) return error.codes.at(-1) ?? 0;
       throw error;
     }
   }
@@ -89,33 +83,42 @@ export class Relay {
     return entry && { account, balance: entry.amount, positions };
   }
 
+  /** Shows the mail contract that we are still here. */
+  async checkIn() {
+    await this.#call("mail", "check_in", []);
+  }
+
   /** Does what a raw email asks for. Returns the emails to send in response. */
-  async handle(raw: Buffer): Promise<say.Message[]> {
-    // Never answer automatic mail, or mail that may not be from who it says.
-    if (isAutomatic(raw)) return [];
+  async handle(raw: Buffer): Promise<Answer> {
+    // Never answer mail that is automatic, wasn't written to us, or may not be
+    // from who it says.
     const signed = signedBlock(raw);
-    const key = signed && (await this.#lookUpKey(signed.domain, signed.selector));
-    if (!signed || !key || !isGenuine(signed, key)) return [];
+    const { payTo } = this.#deployment;
+    if (!signed || isAutomatic(raw) || !field(signed, "to").toLowerCase().includes(payTo)) {
+      return { messages: [] };
+    }
+    const key = await this.#lookUpKey(signed.domain, signed.selector);
+    if (!key || !isGenuine(signed, key)) return { messages: [] };
 
     const email = { headers: signed.block, key, signature: signed.signature };
     const from = field(signed, "from").replace(/^.*<|>$/g, "");
+    this.#limit.count(from.toLowerCase());
     try {
-      const order: Order = await this.#read("mail", "read", emailToScVal(email));
-      this.#store.setOwner(order.account, from);
-      return await this.#carryOut(order, email, from, field(signed, "subject"));
+      const letter = await this.#reader.read(email, from);
+      this.#store.setOwner(letter.order.account, from);
+      const messages = await this.#carryOut(letter, from, field(signed, "subject"));
+      return { messages, sealed: letter.sealed };
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
       const answer = say.refusal(error.codes);
-      return answer ? [{ to: from, ...answer }] : [];
+      if (answer) return { messages: [{ to: from, ...answer }] };
+      console.error("Didn't answer an email:", error.codes, error.message.split("\n")[0]);
+      return { messages: [] };
     }
   }
 
-  async #carryOut(
-    { name, account, action }: Order,
-    email: Email,
-    from: string,
-    subject: string,
-  ): Promise<say.Message[]> {
+  async #carryOut(letter: Letter, from: string, subject: string): Promise<say.Message[]> {
+    const { name, account, action } = letter.order;
     if (action[0] === "Balance") {
       if (await this.#stellar.exists(account)) {
         await this.#rounds.refresh();
@@ -127,7 +130,7 @@ export class Relay {
     }
 
     if (action[0] === "Cancel") {
-      const { hash } = await this.#call("auction", "cancel", [address(account)], email);
+      const { hash } = await this.#call("auction", "cancel", [address(account)], letter);
       await this.#rounds.refresh();
       return [{ to: from, ...say.cancelled(await this.#balance(account), hash) }];
     }
@@ -137,7 +140,7 @@ export class Relay {
       const payment = await this.#read("mail", "held", ...args);
       if (!payment) return [{ to: from, ...say.nothingHeld() }];
       const to = this.#store.ownerOf(payment.to) ?? payment.to;
-      return this.#pay(account, payment.to, payment.amount, email, { from, to });
+      return this.#pay(letter, payment.to, payment.amount, { from, to });
     }
 
     const amount = action[2];
@@ -147,7 +150,7 @@ export class Relay {
     if (action[0] === "Lend") {
       const [, days, , minRate] = action;
       const args = [address(account), u32(days), i128(amount), u32(minRate)];
-      const { hash, result } = await this.#call("auction", "lend", args, email);
+      const { hash, result } = await this.#call("auction", "lend", args, letter);
       await this.#rounds.refresh();
       const closesIn = this.#rounds.closesIn(result);
       return [{ to: from, ...say.offered(amount, days, minRate, closesIn, hash) }];
@@ -156,26 +159,26 @@ export class Relay {
     const to = subject.replace(/^.* /, "");
     if (to.includes("@")) this.#store.setOwner(action[1], to);
     try {
-      return await this.#pay(account, action[1], amount, email, { from, to });
+      return await this.#pay(letter, action[1], amount, { from, to });
     } catch (error) {
       if (!(error instanceof Refused && error.codes.includes(NEEDS_CONFIRM))) throw error;
     }
     // 80 random bits, in letters and digits that survive any mail app.
     const code = BigInt(`0x${randomBytes(10).toString("hex")}`).toString(36).padStart(16, "0");
-    await this.#call("mail", "hold", [emailToScVal(email), bytes(sha256(code))]);
+    await this.#call("mail", "hold", [await letter.approval(), bytes(sha256(code))]);
     const known = await this.#hasPaid(account, action[1]);
     return [{ to: from, ...say.askToConfirm(amount, to, code, known) }];
   }
 
   async #pay(
-    account: string,
+    letter: Letter,
     recipient: string,
     amount: bigint,
-    email: Email,
     names: { from: string; to: string },
   ): Promise<say.Message[]> {
+    const { account } = letter.order;
     const args = [address(account), address(recipient), i128(amount)];
-    const { hash } = await this.#call("usd", "transfer", args, email);
+    const { hash } = await this.#call("usd", "transfer", args, letter);
     const left = await this.#balance(account);
     const messages = [{ to: names.from, ...say.sent(amount, names.to, left, hash) }];
     if (names.to.includes("@")) {

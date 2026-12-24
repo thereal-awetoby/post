@@ -1,5 +1,5 @@
 // Talks to Stellar: reads contracts, and sends transactions that are approved
-// either by the key that pays for them or by a signed email.
+// either by the key that pays for them or by a letter.
 
 import {
   Account,
@@ -16,13 +16,7 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
-
-/** What `Email` looks like in the mail contract. */
-export interface Email {
-  headers: Buffer;
-  key: Buffer;
-  signature: Buffer;
-}
+import type { Letter } from "./letter.ts";
 
 export interface Sent {
   hash: string;
@@ -30,19 +24,14 @@ export interface Sent {
   result: any;
 }
 
-/** A contract refused a call. */
+/** A contract refused a call, or would. */
 export class Refused extends Error {
-  /** The error numbers it gave. Each of our contracts has its own range. */
+  /** The error numbers, from the innermost call out. Each contract has its own range. */
   readonly codes: number[];
 
-  constructor(simulation: rpc.Api.SimulateTransactionErrorResponse) {
-    super(simulation.error);
-    const topics = simulation.events.flatMap(({ event }) => event.body.v0.topics);
-    this.codes = topics.flatMap((topic) =>
-      topic.type === "scvError" && topic.error.type === "sceContract"
-        ? [topic.error.contractCode]
-        : [],
-    );
+  constructor(reason: string, codes: number[]) {
+    super(reason);
+    this.codes = codes;
   }
 }
 
@@ -97,35 +86,35 @@ export class Stellar {
     return simulation.result && scValToNative(simulation.result.retval);
   }
 
-  /** Calls a contract. `email` approves it for the email account it is about. */
-  call(contract: string, name: string, args: xdr.ScVal[], email?: Email): Promise<Sent> {
-    return this.send(new Contract(contract).call(name, ...args), email);
+  /** Calls a contract. `letter` approves it for the email account it is about. */
+  call(contract: string, name: string, args: xdr.ScVal[], letter?: Letter): Promise<Sent> {
+    return this.send(new Contract(contract).call(name, ...args), letter);
   }
 
   /** Sends one operation. Calls wait for each other, since each needs the next number. */
-  send(operation: xdr.Operation, email?: Email): Promise<Sent> {
-    const sent = this.#queue.then(() => this.#send(operation, email));
+  send(operation: xdr.Operation, letter?: Letter): Promise<Sent> {
+    const sent = this.#queue.then(() => this.#send(operation, letter));
     this.#queue = sent.catch(() => {});
     return sent;
   }
 
-  async #send(operation: xdr.Operation, email?: Email): Promise<Sent> {
+  async #send(operation: xdr.Operation, letter?: Letter): Promise<Sent> {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.#attempt(operation, email);
+        return await this.#attempt(operation, letter);
       } catch (error) {
         if (!(error instanceof Overtaken) || attempt === ATTEMPTS) throw error;
       }
     }
   }
 
-  async #attempt(operation: xdr.Operation, email?: Email): Promise<Sent> {
+  async #attempt(operation: xdr.Operation, letter?: Letter): Promise<Sent> {
     let transaction = await this.transaction([operation]);
     let simulation = await this.#simulate(transaction);
 
-    if (email) {
+    if (letter) {
       const until = simulation.latestLedger + VALID_LEDGERS;
-      const signature = async () => ({ signatureScVal: emailToScVal(email) });
+      const signature = async () => ({ signatureScVal: await letter.approval() });
       const auth = await Promise.all(
         (simulation.result?.auth ?? []).map((entry) =>
           authorizeEntry(entry, signature, until, this.passphrase),
@@ -200,7 +189,7 @@ export class Stellar {
 
   async #simulate(transaction: Transaction) {
     const simulation = await this.#upToDate(() => this.rpc.simulateTransaction(transaction));
-    if (rpc.Api.isSimulationError(simulation)) throw new Refused(simulation);
+    if (rpc.Api.isSimulationError(simulation)) throw refusal(simulation);
     return simulation;
   }
 
@@ -230,6 +219,16 @@ export class Stellar {
   }
 }
 
+function refusal({ error, events }: rpc.Api.SimulateTransactionErrorResponse): Refused {
+  const topics = events.flatMap(({ event }) => event.body.v0.topics);
+  const codes = topics.flatMap((topic) =>
+    topic.type === "scvError" && topic.error.type === "sceContract"
+      ? [topic.error.contractCode]
+      : [],
+  );
+  return new Refused(error, codes);
+}
+
 /** Public servers get busy. Everything we ask of them can safely be asked twice. */
 async function patiently<T>(ask: () => Promise<T>): Promise<T> {
   for (let wait = 500; ; wait *= 2) {
@@ -255,13 +254,9 @@ export const bytes = (value: Uint8Array) => nativeToScVal(value, { type: "bytes"
 export const symbol = (value: string) => xdr.ScVal.scvSymbol(value);
 export const u32s = (values: number[]) => nativeToScVal(values, { type: "u32" });
 
-export function emailToScVal(email: Email): xdr.ScVal {
-  return record({
-    headers: bytes(email.headers),
-    key: bytes(email.key),
-    signature: bytes(email.signature),
-  });
-}
+/** One case of a contract enum, with its values. */
+export const variant = (name: string, ...values: xdr.ScVal[]) =>
+  xdr.ScVal.scvVec([symbol(name), ...values]);
 
 /** A contract struct: a map from field names, in alphabetical order. */
 export function record(fields: Record<string, xdr.ScVal>): xdr.ScVal {

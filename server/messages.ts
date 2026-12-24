@@ -52,7 +52,7 @@ export const opened = (balance: bigint, hash: string): Body => ({
   text: [
     `You have ${dollars(balance)} test dollars to try things with.`,
     "To do something, send another email. The subject line is the instruction. " +
-      "For example: Send 5 USDC to someone@gmail.com",
+      "For example: Send 5 USDC to ada@gmail.com",
   ],
   actions: [LEND],
   hash,
@@ -176,8 +176,14 @@ export const nothingHeld = (): Body => ({
 
 /** Why something was refused, by the error number a contract gave. */
 export function refusal(codes: number[]): Body | null {
-  const reasons: Record<number, [string, string]> = {
-    104: ["Please send it only to us", "Take everyone else off the email, and nothing in Cc."],
+  const toUsOnly = ["Please send it only to us", "Take everyone else off the email, Cc included."];
+  const reasons: Record<number, string[]> = {
+    101: [
+      "We can't check the name on your email",
+      "Take quotes and brackets out of the name in your mail settings, then send it again.",
+    ],
+    104: toUsOnly,
+    109: toUsOnly,
     105: ["I can't pay that address", "Use an email address, or a Stellar address of 56 letters."],
     107: ["We can't check your email provider yet", "For now this works with Gmail."],
     110: ["That email is more than a day old", "Send it again, and it will count from today."],
@@ -196,7 +202,7 @@ export function refusal(codes: number[]): Body | null {
   const code = codes.find((code) => code in reasons);
   if (code === undefined) return null;
   const [subject, text] = reasons[code];
-  const examples = ["Balance", "Send 5 USDC to someone@gmail.com", LEND.subject, "Cancel"];
+  const examples = ["Balance", "Send 5 USDC to ada@gmail.com", LEND.subject, "Cancel"];
   return {
     subject,
     text: code === 120 ? [text, ...examples] : [text],

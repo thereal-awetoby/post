@@ -4,9 +4,9 @@ mod world;
 
 use post_mail::{Email, Error};
 use soroban_sdk::auth::{Context, ContractContext};
-use soroban_sdk::testutils::MockAuthInvoke;
+use soroban_sdk::testutils::{MockAuth, MockAuthInvoke};
 use soroban_sdk::{symbol_short, vec, Address, BytesN, IntoVal};
-use world::{call, hash, mail_test, other_test, World, HOUR, USD};
+use world::{call, hash, mail_test, other_test, AsLetter, World, HOUR, USD};
 
 const ADA: &str = "ada@mail.test";
 const EVE: &str = "eve@mail.test";
@@ -141,6 +141,29 @@ fn a_lend_email_cannot_be_turned_into_a_payment() {
 }
 
 #[test]
+fn only_the_relay_can_hold_payments_until_it_is_gone() {
+    let (w, ada, _, _) = world();
+    let code = hash(&w.env, "evescode");
+    let hold = || w.mail.try_hold(&w.email(ADA, "Send 1 USDC to eve@mail.test").letter(), &code);
+    w.wait(30 * 24 * HOUR);
+    assert!(hold().is_err());
+
+    // It is quiet, but still there.
+    let invoke = call(&w.mail.address, "check_in", vec![&w.env]);
+    w.env.mock_auths(&[MockAuth { address: &w.relay, invoke: &invoke }]);
+    w.mail.check_in();
+    w.env.set_auths(&[]);
+    w.wait(30 * 24 * HOUR);
+    assert!(hold().is_err());
+
+    // Now it isn't. Ada can do without it.
+    w.wait(1);
+    assert!(hold().is_ok());
+    assert!(w.send(&ada, &w.address(EVE), USD, &w.email(ADA, "Confirm evescode")));
+    assert!(w.mail.try_check_in().is_err(), "someone else checked in");
+}
+
+#[test]
 fn replies_forwards_and_auto_replies_are_not_commands() {
     let (w, ..) = world();
     for subject in [
@@ -168,7 +191,7 @@ fn the_unsubscribe_trick_gets_nothing() {
     // Nobody but the relay can choose the code.
     let again = w.email(ADA, "Send 20 USDC to eve@mail.test");
     w.env.set_auths(&[]);
-    assert!(w.mail.try_hold(&again, &hash(&w.env, "aaaaaaaa")).is_err());
+    assert!(w.mail.try_hold(&again.letter(), &hash(&w.env, "aaaaaaaa")).is_err());
     assert_eq!(w.usd.balance(&eve), 200 * USD);
 }
 
@@ -218,7 +241,7 @@ fn money_never_goes_where_nobody_can_use_it() {
     }
     // One wrong letter in a Stellar address.
     let typo = "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMB";
-    assert!(w.mail.try_read(&w.email(ADA, &format!("Send 1 USDC to {typo}"))).is_err());
+    assert!(w.mail.try_read(&w.email(ADA, &format!("Send 1 USDC to {typo}")).letter()).is_err());
 }
 
 #[test]
@@ -251,7 +274,7 @@ fn nobody_can_use_up_someone_elses_email() {
         args: (ada.clone(), tunde.clone(), USD).into_val(&w.env),
     });
     w.env.set_auths(&[]);
-    assert!(w.mail.try_check(&ada, &email, &vec![&w.env, transfer]).is_err());
+    assert!(w.mail.try_check(&ada, &email.letter(), &vec![&w.env, transfer]).is_err());
     assert!(w.send(&ada, &tunde, USD, &email));
 }
 

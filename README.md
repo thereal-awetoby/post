@@ -9,9 +9,10 @@ Send 25 USDC to tunde@gmail.com
 Lend 150 USDC for 30 days at 3%
 ```
 
-Gmail signs every email it sends out. Your account is a Stellar smart account that takes that
-signature as its own: it checks it on the ledger, reads the subject, and approves exactly that call
-and nothing else. There is no app, wallet or seed phrase.
+Gmail signs every email it sends out, and that signature is what approves the payment. Post turns
+the email into a zero-knowledge proof of what it asks for. Your account is a Stellar smart account
+that takes this proof as its signature, and approves exactly that call and nothing else. There is no
+app, wallet or seed phrase, and no email address on the ledger.
 
 Idle dollars earn interest in an auction. Lenders name the lowest rate they accept and borrowers the
 highest they would pay. When a round closes, everyone in it gets the same rate, and that rate is
@@ -29,8 +30,13 @@ npm run demo
 ```
 
 This puts a fresh copy of the contracts on testnet, makes up a mail provider with two users, and
-plays the whole story: opening an account, paying someone, five attacks, and a loan from offer to
+plays the whole story: opening an account, paying someone, six attacks, and a loan from offer to
 interest. It takes about three minutes and prints a link to every transaction.
+
+The proofs are made by [Barretenberg](https://github.com/AztecProtocol/aztec-packages), which the
+first run downloads (10 MB, checked against a known hash). It runs on Linux with glibc 2.34 or later
+and on macOS. Elsewhere, the demo says so and sends the emails unsealed: see
+[Open letters](#open-letters).
 
 For the page, with a practice inbox that works like real email:
 
@@ -39,8 +45,9 @@ npm run deploy -- pay@post.test
 npm start
 ```
 
-Open http://localhost:3000. After your first payment, the page shows the signed email behind it.
-Change a word, hand it to the contract, and see which check refuses it.
+Open http://localhost:3000. After your first payment, the page shows the email next to what went on
+the ledger, and lets you cheat: add a zero, change the sender, or use it twice. The answers come from
+the contract.
 
 ## Who it's for
 
@@ -56,32 +63,63 @@ without selling. The first institutional loan of this kind on Stellar was
 
 1. The relay receives an email and rebuilds the exact bytes that the sender's provider signed
    (DKIM, [RFC 6376](https://www.rfc-editor.org/rfc/rfc6376)).
-2. It sends the transaction the email asks for. A payment is a plain `transfer` on the dollar token.
-3. The token asks the sender's account to approve, as it would ask any account. This account is a
-   contract, and the signature it receives is the email.
-4. The account shows the email and the pending calls to the mail contract. That checks the
-   provider's RSA signature, that the email was sent to us, that it is less than a day old and
-   unused, and that its subject asks for exactly these calls.
-5. The first payment to someone new needs a second email. The relay mails a random code to the
+2. It seals the email: it makes a proof that there is an email that says this, signed with this
+   provider's key and sent to us. The email itself stays on the relay.
+3. It sends the transaction the email asks for. A payment is a plain `transfer` on the dollar token.
+4. The token asks the sender's account to approve, as it would ask any account. This account is a
+   contract, and the signature it receives is the sealed letter.
+5. The account shows the letter and the pending calls to the mail contract. That checks that the
+   provider's key is on its list, that the proof fits, that the email is less than a day old and
+   unused, and that it asks for exactly these calls.
+6. The first payment to someone new needs a second email. The relay mails a random code to the
    sender, and only an email from the same person with that code releases the money. After that, up
    to 50 USDC a day goes through at once.
 
-| Contract | What it does |
+| | What it does |
 |---|---|
-| [`account`](contracts/account/src/lib.rs) | One for each email address. Its address follows from a hash of the email address, so it can be paid before it exists |
-| [`mail`](contracts/mail/src/lib.rs) | Decides whether an email approves a call. Holds the providers' keys, the used emails and the limits |
-| [`auction`](contracts/auction/src/lib.rs) | Rounds, loans and published rates. Any Stellar address can lend or borrow |
-| [`faucet`](contracts/faucet/src/lib.rs) | Opens accounts with test dollars. For test networks only |
-| [`core`](contracts/core/src) | What the others share and what never touches the ledger: RSA, the email reader, the commands, the auction's sums |
+| [`circuit`](circuit/src) | What gets proven, in Noir: the provider's RSA signature, who wrote to whom, and what the subject says |
+| [`contracts/account`](contracts/account/src/lib.rs) | One for each email address. Its address follows from its name, so it can be paid before it exists |
+| [`contracts/mail`](contracts/mail/src/lib.rs) | Decides whether a letter approves a call. Holds the providers' keys, the used emails and the limits |
+| [`contracts/seal`](contracts/seal/src/lib.rs) | Checks the proofs, with [Nethermind's verifier](https://github.com/NethermindEth/rs-soroban-ultrahonk) |
+| [`contracts/auction`](contracts/auction/src/lib.rs) | Rounds, loans and published rates. Any Stellar address can lend or borrow |
+| [`contracts/faucet`](contracts/faucet/src/lib.rs) | Opens accounts with test dollars. For test networks only |
+| [`contracts/core`](contracts/core/src) | What the others share and what never touches the ledger, such as the auction's sums and the reader for open letters |
+| [`server`](server) | The relay, the prover, the page, and the program that closes rounds |
 
-The [`server`](server) folder holds the relay, the page, and the program that closes rounds. The
-relay has one special right: it chooses the codes for confirm emails. Everything else it does can be
-done by anyone.
+The relay has one special right: it chooses the codes for confirm emails. If it doesn't check in for
+30 days, everyone can do that.
+
+## What the ledger sees
+
+This is all of a sealed letter, for `Send 3 USDC to tunde@practice.test`:
+
+| | |
+|---|---|
+| Provider | `practice.test`, and its public key |
+| Account | `0552bf14…5e789c3d` |
+| Request | Send 3.00 USDC to account `2f564c5b…f11ec955`, whose owner is at `practice.test` |
+| Written | 24 December 2026, 02:09:36 UTC |
+| ID | `2a99faac…fa94d7b5`, which only this email has |
+| Proof | 9,152 bytes |
+
+So amounts are public, and so is which account pays which. The two email addresses aren't, and
+neither is anything else in the email.
+
+An account's name is a hash of the address and a secret code, or else anyone could hash a list of
+addresses and look their accounts up. The relay makes all codes from one secret. The contract knows a
+hash of that secret and every payment to an email address has to prove that it used it, so the relay
+can't send money to an account that nobody knows about.
+
+### Open letters
+
+The mail contract also takes the email itself, and then does all the checking in Rust. That needs no
+prover, but everyone can read the email. Open letters use other accounts than sealed ones, because
+their names contain no secret.
 
 ## What's new here
 
-On Stellar we found no other account that is controlled by signed email, and no lending rate that is
-set by auction. OpenZeppelin planned an email verifier for Stellar and
+On Stellar we found no other account that is controlled by email, sealed or not, and no lending rate
+that is set by auction. OpenZeppelin planned an email verifier for Stellar and
 [took it off its roadmap](https://github.com/OpenZeppelin/stellar-contracts/issues/902) in November
 2026. The key list here uses the same function names as their DKIM registry.
 
@@ -97,28 +135,35 @@ Finance does the second on Ethereum. On Stellar, these are the closest:
 
 | | |
 |---|---|
-| Mail | [CDBJJDLE4K34G5PKNLGMX2OCAFMGNAS5W6ETGYNGB3NM4XP3ZJ64KMLM](https://stellar.expert/explorer/testnet/contract/CDBJJDLE4K34G5PKNLGMX2OCAFMGNAS5W6ETGYNGB3NM4XP3ZJ64KMLM) |
-| Auction | [CD5L72G7DC7GCMD37WV4P46UHXEFF3YHOGPSPPUEFMMAVSCATB37IB5B](https://stellar.expert/explorer/testnet/contract/CD5L72G7DC7GCMD37WV4P46UHXEFF3YHOGPSPPUEFMMAVSCATB37IB5B) |
-| Test dollars | [CB43VJXG4M6M5S2PMBLLFTL7IB7CO5EFIQA5GIPUFSYGPGGHD3YWDHC2](https://stellar.expert/explorer/testnet/contract/CB43VJXG4M6M5S2PMBLLFTL7IB7CO5EFIQA5GIPUFSYGPGGHD3YWDHC2) |
-| Test Treasury fund | [CAPLUGE3NKIQDGDVUMD2CZZNU7F7W3H2QFQFEUMP3KVSY75KORO2SSDC](https://stellar.expert/explorer/testnet/contract/CAPLUGE3NKIQDGDVUMD2CZZNU7F7W3H2QFQFEUMP3KVSY75KORO2SSDC) |
+| Mail | [CDJQ6JU24XPTAXHNINA62FGEMVMKCKXT3T3DJXXSXA4GXYNTPAAL3QZ4](https://stellar.expert/explorer/testnet/contract/CDJQ6JU24XPTAXHNINA62FGEMVMKCKXT3T3DJXXSXA4GXYNTPAAL3QZ4) |
+| Seal | [CBKQGTRV7Q2XLXPU5UZUK5ZRNV6X6CNWMSOPSOXUQYTT4XE2HCLGBYG3](https://stellar.expert/explorer/testnet/contract/CBKQGTRV7Q2XLXPU5UZUK5ZRNV6X6CNWMSOPSOXUQYTT4XE2HCLGBYG3) |
+| Auction | [CDOHKJ2BHLBAUTVW3DZMKII6EKD7ID466INRB6JB3L3M4ABAHFEVGQXQ](https://stellar.expert/explorer/testnet/contract/CDOHKJ2BHLBAUTVW3DZMKII6EKD7ID466INRB6JB3L3M4ABAHFEVGQXQ) |
+| Test dollars | [CBBWHP4KPXPWZ4Y6MQUYNSLF6F2CGXXWF2W5QVFURFKI4GJM22GJCCXW](https://stellar.expert/explorer/testnet/contract/CBBWHP4KPXPWZ4Y6MQUYNSLF6F2CGXXWF2W5QVFURFKI4GJM22GJCCXW) |
+| Test Treasury fund | [CABJG2SV363HIGHCTRSQ3ILCNFINPRL3VBGTZ5UUTRDGYK2JPRSZPJ5F](https://stellar.expert/explorer/testnet/contract/CABJG2SV363HIGHCTRSQ3ILCNFINPRL3VBGTZ5UUTRDGYK2JPRSZPJ5F) |
 
-A payment approved by an email: [`ac249ac0…`](https://stellar.expert/explorer/testnet/tx/ac249ac0b0b5fd70b57d1262dd3587ad529ff8ff952c72808178dfb76f869cc3).
-An offer to lend, approved by an email: [`85ee21dd…`](https://stellar.expert/explorer/testnet/tx/85ee21dd779e4f3078f2845f4b87ec2033385c7e94bea6d9628c0b240698628e).
+The payment from the table above: [`2399cd80…`](https://stellar.expert/explorer/testnet/tx/2399cd8043890245855eac10260f3ba3632a9e6fa2aad3048692241fc5b898f6).
+An offer to lend, approved by a sealed letter: [`2b8bbcc0…`](https://stellar.expert/explorer/testnet/tx/2b8bbcc08b3d2bac5068c4bc9a7b0c21da88db55369beed4fcee40e3c59fa3cb).
 
-Checking an email takes 29 million CPU instructions, 7% of what a transaction may use. A payment
-costs about 0.02 XLM in fees. Closing a full round of 100 offers takes 1% of the limit.
+A transaction with a sealed letter takes 113 million CPU instructions, 28% of what one may use, and
+the payments we made cost between 0.007 and 0.019 XLM in fees. Closing a full round of 100 offers
+takes 1% of the limit. Making a proof takes 1.7 seconds on two processor cores and 200 MB of memory.
 
 ## What stops an attacker
 
-Every row has a test in [`attacks.rs`](contracts/mail/tests/attacks.rs) that goes through Stellar's
-own permission check.
+Every row has a test in [`attacks.rs`](contracts/mail/tests/attacks.rs), for open letters, or
+[`sealed.rs`](contracts/mail/tests/sealed.rs), for sealed ones. They go through Stellar's own
+permission check, and the proofs in them are real. What the circuit refuses to prove is in
+[`tests.nr`](circuit/src/tests.nr) and [`seal.test.ts`](test/seal.test.ts).
 
 | Attack | What stops it |
 |---|---|
-| Change the amount or the recipient on the way | The provider's signature no longer fits |
+| Change anything on a sealed letter | The proof is for the old facts, so it no longer fits |
+| Change the email before it is sealed | The provider's signature no longer fits, so there is nothing to prove |
 | Sign as someone who is at another provider | The sender's address has to be at the provider that signed, and its key has to be on the list |
 | Use an email twice, or an old one | Emails are remembered for two days and refused after one |
-| Use an email for another call, amount or account | The subject is compared with the exact call |
+| Write a used letter's ID as another number | Only the smallest way to write a number counts |
+| Use an email for another call, amount or account | The request is compared with the exact call |
+| Use a letter on another copy of the contracts | The proof names the address that the email was sent to |
 | Get a command into a reply or an auto-reply | The whole subject has to match, so "Re:" is enough to refuse it |
 | Copy yourself in to get hold of someone's email | Emails with a Cc or a second recipient are refused |
 | Lower the rate someone asked for | It is part of the call that the email approves |
@@ -137,9 +182,16 @@ have paid before could still try it, for up to the daily limit.
 - **Your inbox.** Whoever can send from it can use your account, and can confirm payments too.
 - **The list of provider keys.** A wrong key would let someone forge emails. One admin key manages
   the list. The same key sets the price of the test fund, and has no other power.
+- **The proofs.** A mistake in the circuit or the verifier could let someone forge a letter. Neither
+  our circuit nor the RSA library it uses has been fully audited. The verifier is a beta release;
+  OpenZeppelin audited the version before. The setup behind the proofs is
+  [Aztec's Ignition ceremony](https://github.com/AztecProtocol/ignition-verification), so there is
+  none of our own to trust.
+- **The relay, with your privacy.** It reads the headers of your emails, though not their text, and
+  knows whose account is whose. Its secret would let others look accounts up.
 
-You don't have to trust the relay. It can lose or delay an email, but it can't change one or move
-money. There is no upgrade function in any contract.
+You don't have to trust the relay with your money. It can lose or delay an email, but it can't change
+one or move anything. There is no upgrade function in any contract.
 
 ## What is mocked or unfinished
 
@@ -150,8 +202,9 @@ money. There is no upgrade function in any contract.
   contract trusts its key next to Gmail's. It can only sign for its own addresses.
 - Letters in the practice inbox are kept in memory, so a restart of the server clears them. The
   accounts and the money are on the ledger and stay.
-- Email addresses, subjects and amounts are public on the ledger. Hiding them takes a zero-knowledge
-  proof of the email, which isn't built.
+- Amounts are public on the ledger, and so is which account pays which.
+- If the relay disappeared, people would need their account's code to seal a letter themselves. The
+  contract allows that, but the relay doesn't hand the codes out yet and there is no tool for it.
 - Only Gmail works. Outlook doesn't sign the "To" line, so its emails can't be tied to us. We
   haven't checked Yahoo and iCloud yet.
 - If the fund lost more than 5% during a loan and the borrower didn't pay, lenders would share the
@@ -162,13 +215,13 @@ money. There is no upgrade function in any contract.
 The published rate, with the volume behind it:
 
 ```
-stellar contract invoke --network testnet --source <you> --id CD5L72G7DC7GCMD37WV4P46UHXEFF3YHOGPSPPUEFMMAVSCATB37IB5B -- last_rate --days 30
+stellar contract invoke --network testnet --source <you> --id CDOHKJ2BHLBAUTVW3DZMKII6EKD7ID466INRB6JB3L3M4ABAHFEVGQXQ -- last_rate --days 30
 ```
 
 An email account answers `require_auth` like any other account, but only for calls that an email can
 ask for: a dollar `transfer`, and `lend` and `cancel` on the auction. To add a command, add it to
-[`command.rs`](contracts/core/src/command.rs) and to `check` in the
-[mail contract](contracts/mail/src/lib.rs).
+[`command.nr`](circuit/src/command.nr) and to `Request` and `check` in the
+[mail contract](contracts/mail/src).
 
 ## Development
 
@@ -177,7 +230,7 @@ The contracts need Rust with the `wasm32v1-none` target and the Stellar CLI 30.
 ```
 cargo test                # contracts, including the attacks
 stellar contract build
-npm test                  # the server
+npm test                  # the server, with whole emails through the circuit
 npm run check             # types
 ```
 
@@ -185,18 +238,45 @@ The contracts on testnet are built from this code. After a build with Rust 1.97 
 `sha256sum target/wasm32v1-none/release/post_*.wasm` gives the hashes in
 [`deployment.json`](deployment.json).
 
+The circuit needs [Noir](https://noir-lang.org) 1.0.0 and Barretenberg 6.1.0. Its key is part of the
+seal contract, so it can be checked too:
+
+```
+cd circuit
+nargo test
+nargo compile
+bb write_vk -t evm -b target/letter.json -o target
+cmp target/vk letter.vk
+```
+
+`letter.json` is `target/letter.json` without what only a debugger needs:
+`jq -c '{noir_version, abi, bytecode}' target/letter.json > letter.json`. A change to the circuit
+changes its key. Then the contracts have to be deployed again, and the sealed letters that the
+contract tests use have to be made again with `server/seal.ts`.
+
 ## Hosting
 
 ```
-npm run deploy -- pay@your.domain    # once: contracts on testnet, deployment.json, .env
-npm start                            # the page and the relay, on PORT or 3000
+npm run deploy -- <address>    # once: contracts on testnet, deployment.json, .env
+npm start                      # the page and the relay, on PORT or 3000
 ```
 
-For real email, add the domain at [Resend](https://resend.com), switch on receiving, and point a
-webhook for `email.received` at `/api/resend`. Then add `RESEND_API_KEY` and
-`RESEND_WEBHOOK_SECRET` to `.env`. Without them the practice inbox still works.
+The server has to be Linux with glibc 2.34 or later (Ubuntu 22.04, Debian 12) or macOS, with 512 MB of
+memory (`--liftoff-only` in the start command is there to stay below that). `ACCOUNT_SECRET` in
+`.env` tells whose account is whose, so keep a copy of that file.
+
+Real email goes through a Gmail account that only Post uses:
+
+1. Turn on 2-Step Verification for it and make an
+   [app password](https://support.google.com/accounts/answer/185833).
+2. In Gmail's settings, add a filter for mail to this address: never send it to spam.
+3. Deploy with its address. The contracts only take emails that were sent there, so every copy of
+   them needs an address of its own.
+4. Add the app password to `.env` as `MAIL_PASSWORD`, and start.
+
+Without a password, the practice inbox still works.
 
 ## Credits
 
-The vault, the letters and the seal on the page are our own 3D renders. The fonts are Marcellus and
-Atkinson Hyperlegible Next, both under the [Open Font License](web/font/LICENSE).
+The vault, the letters and the seal on the page are our own 3D renders. The fonts are Marcellus,
+Castoro Titling and Instrument Sans, all under the [Open Font License](web/font/LICENSE).

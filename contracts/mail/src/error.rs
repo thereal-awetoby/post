@@ -19,6 +19,8 @@ pub enum Error {
     NotToUs = 109,
     Expired = 110,
     AlreadyUsed = 111,
+    /// It says something else than the email it was made from.
+    BadProof = 112,
 
     // It is genuine, but doesn't approve this.
     NotACommand = 120,
