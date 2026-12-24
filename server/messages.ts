@@ -1,0 +1,205 @@
+// Everything we say to people, in one place.
+
+import { USD } from "./deploy.ts";
+import type { Position } from "./rounds.ts";
+
+export interface Message {
+  to: string;
+  subject: string;
+  text: string[];
+  /** Ready-made emails to send back. */
+  actions: Action[];
+  /** The transaction this is about. */
+  hash?: string;
+}
+
+export interface Action {
+  label: string;
+  /** The subject it fills in. */
+  subject: string;
+  /** When it stops working, in milliseconds. */
+  until?: number;
+}
+
+type Body = Omit<Message, "to">;
+
+/** 1234.5 dollars as "1,234.50". Rounds down, and never to nothing. */
+export function dollars(amount: bigint): string {
+  const digits = amount % (USD / 100n) !== 0n && amount < USD / 100n ? 7 : 2;
+  const cut = Math.trunc((Number(amount) / Number(USD)) * 10 ** digits) / 10 ** digits;
+  return cut.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: digits });
+}
+
+export const percent = (rate: number) => `${(rate / 100).toFixed(2)}%`;
+
+export function duration(seconds: number): string {
+  const count = (amount: number, unit: string) => {
+    const whole = Math.max(1, Math.round(amount));
+    return `${whole} ${unit}${whole === 1 ? "" : "s"}`;
+  };
+  if (seconds < 90) return count(seconds, "second");
+  if (seconds < 90 * 60) return count(seconds / 60, "minute");
+  if (seconds < 36 * 3600) return count(seconds / 3600, "hour");
+  return count(seconds / 86_400, "day");
+}
+
+const HOUR = 3_600_000;
+const LEND = { label: "Lend 100 USDC", subject: "Lend 100 USDC for 30 days at 3%" };
+const BALANCE = { label: "See my balance", subject: "Balance" };
+
+export const opened = (balance: bigint, hash: string): Body => ({
+  subject: "Your account is open",
+  text: [
+    `You have ${dollars(balance)} test dollars to try things with.`,
+    "To do something, send another email. The subject line is the instruction. " +
+      "For example: Send 5 USDC to someone@gmail.com",
+  ],
+  actions: [LEND],
+  hash,
+});
+
+export const balance = (balance: bigint, positions: Position[]): Body => ({
+  subject: `You have ${dollars(balance)} USDC`,
+  text: positions.length
+    ? [
+        "Lent out:",
+        ...positions.map(({ amount, days, rate, loan }) =>
+          loan
+            ? `${dollars(amount)} USDC at ${percent(rate)}: ${dollars(loan.back)} back in ` +
+              duration(loan.due - Date.now() / 1000)
+            : `${dollars(amount)} USDC on offer: ${days} days, ${percent(rate)} or more`,
+        ),
+      ]
+    : ["Nothing is lent out at the moment."],
+  actions: [LEND],
+});
+
+export const askToConfirm = (amount: bigint, to: string, code: string, known: boolean): Body => ({
+  subject: `Confirm ${dollars(amount)} USDC to ${to}`,
+  text: [
+    known
+      ? "This goes over the 50 USDC a day that can leave without asking, so please confirm it."
+      : `This is your first payment to ${to}, so please confirm it.`,
+    "You have one hour. If you didn't ask for this, do nothing and no money moves.",
+  ],
+  actions: [{ label: "Confirm", subject: `Confirm ${code}`, until: Date.now() + HOUR }],
+});
+
+export const sent = (amount: bigint, to: string, left: bigint, hash: string): Body => ({
+  subject: `Sent ${dollars(amount)} USDC to ${to}`,
+  text: [`You have ${dollars(left)} USDC left.`],
+  actions: [],
+  hash,
+});
+
+export const received = (amount: bigint, from: string, hash: string): Body => ({
+  subject: `${from} sent you ${dollars(amount)} USDC`,
+  text: [
+    "It's in an account that belongs to your email address.",
+    "To use it, send us an email with the subject Balance.",
+  ],
+  actions: [BALANCE],
+  hash,
+});
+
+export const offered = (
+  amount: bigint,
+  days: number,
+  minRate: number,
+  closesIn: number,
+  hash: string,
+): Body => ({
+  subject: `Your ${dollars(amount)} USDC is in the next round`,
+  text: [
+    `You offered it for ${days} days at ${percent(minRate)} or more.`,
+    `The round closes in ${duration(closesIn)}. Everyone in it gets the same rate, ` +
+      "and we'll tell you the result.",
+  ],
+  actions: [{ label: "Take it back", subject: "Cancel", until: Date.now() + closesIn * 1000 }],
+  hash,
+});
+
+export const cancelled = (balance: bigint, hash: string): Body => ({
+  subject: "Your offer is cancelled",
+  text: [`The money is back in your account. You have ${dollars(balance)} USDC.`],
+  actions: [],
+  hash,
+});
+
+export const lent = (
+  amount: bigint,
+  unused: bigint,
+  rate: number,
+  days: number,
+  back: bigint,
+  dueIn: number,
+  hash: string,
+): Body => ({
+  subject: `Lent ${dollars(amount)} USDC at ${percent(rate)}`,
+  text: [
+    `You get ${dollars(back)} USDC back in ${duration(dueIn)}.` +
+      (dueIn < days * 86_400 ? " Days are short on this test network." : ""),
+    ...(unused > 0n ? [`${dollars(unused)} USDC wasn't needed and is back in your account.`] : []),
+  ],
+  actions: [],
+  hash,
+});
+
+export const notLent = (amount: bigint, minRate: number, hash: string): Body => ({
+  subject: `Nobody borrowed at ${percent(minRate)}`,
+  text: [`Your ${dollars(amount)} USDC is back in your account. A lower rate has a better chance.`],
+  actions: [LEND],
+  hash,
+});
+
+export const repaid = (back: bigint, interest: bigint, hash: string): Body => ({
+  subject: `${dollars(back)} USDC is back in your account`,
+  text: [`You earned ${dollars(interest)} USDC in interest.`],
+  actions: [{ label: "Lend it again", subject: "Lend 100 USDC for 30 days at 3%" }, BALANCE],
+  hash,
+});
+
+export const tooMuch = (balance: bigint): Body => ({
+  subject: `You only have ${dollars(balance)} USDC`,
+  text: ["That's not enough for this, so nothing was moved."],
+  actions: [],
+});
+
+export const nothingHeld = (): Body => ({
+  subject: "That code doesn't work",
+  text: [
+    "It's more than an hour old, or it was used already. No money was moved.",
+    "To try again, send the payment again.",
+  ],
+  actions: [],
+});
+
+/** Why something was refused, by the error number a contract gave. */
+export function refusal(codes: number[]): Body | null {
+  const reasons: Record<number, [string, string]> = {
+    104: ["Please send it only to us", "Take everyone else off the email, and nothing in Cc."],
+    105: ["I can't pay that address", "Use an email address, or a Stellar address of 56 letters."],
+    107: ["We can't check your email provider yet", "For now this works with Gmail."],
+    110: ["That email is more than a day old", "Send it again, and it will count from today."],
+    120: ["I couldn't read that", "The subject has to be one of these, with nothing before or after."],
+    121: [
+      "They couldn't use the money yet",
+      "Money can go to a Gmail address or to any Stellar address.",
+    ],
+    201: ["Loans run for 30 or 90 days", "Pick one of those and send it again."],
+    202: ["The smallest offer is 10 USDC", "Send it again with a larger amount."],
+    203: ["That rate won't work", "It has to be above 0% and at most 100%."],
+    204: ["This round is full", "The next one opens as soon as it closes. Please try again then."],
+    205: ["There is nothing to cancel", "Your offers have already been matched, or there are none."],
+    13: ["That Stellar account can't take USDC yet", "Its owner has to add USDC to it first."],
+  };
+  const code = codes.find((code) => code in reasons);
+  if (code === undefined) return null;
+  const [subject, text] = reasons[code];
+  const examples = ["Balance", "Send 5 USDC to someone@gmail.com", LEND.subject, "Cancel"];
+  return {
+    subject,
+    text: code === 120 ? [text, ...examples] : [text],
+    actions: code === 120 ? [BALANCE, LEND] : [],
+  };
+}

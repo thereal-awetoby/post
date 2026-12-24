@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Post: a dollar savings account in your inbox</title>
+    <meta
+      name="description"
+      content="Send and lend dollars on Stellar by email. The subject line is the instruction, and a contract checks your mail provider's signature."
+    />
+    <meta name="theme-color" content="#060d24" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="preload" href="/font/marcellus.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div id="scene" aria-hidden="true">
+      <canvas id="sky"></canvas>
+      <img
+        id="vault"
+        src="/art/vault.webp"
+        srcset="/art/vault-small.webp 1200w, /art/vault.webp 2400w"
+        sizes="max(125vw, 200vh)"
+        width="2400"
+        height="2400"
+        alt=""
+        fetchpriority="high"
+      />
+      <canvas id="air"></canvas>
+    </div>
+    <canvas id="flight" aria-hidden="true"></canvas>
+
+    <header>
+      <a class="brand" href="/">Post</a>
+      <nav>
+        <a href="#how">How it works</a>
+        <a href="https://github.com/thereal-awetoby/post">Code</a>
+        <a class="button" href="#desk">Try it</a>
+      </nav>
+    </header>
+
+    <section class="opening">
+      <h1>A dollar savings account that lives in your inbox</h1>
+      <p>
+        Send an email and the subject line is the instruction. A contract on Stellar checks your
+        mail provider's signature before any money moves.
+      </p>
+      <a class="button" href="#desk">Write your first email</a>
+      <p id="clock" aria-hidden="true"></p>
+    </section>
+
+    <section class="statement">
+      <div>
+        <p id="statement">
+          Gmail signs every email you send, and anyone can check that signature. Post is a contract
+          on Stellar that does. So an email can open an account, pay someone, or lend dollars at a
+          rate set by auction.
+        </p>
+      </div>
+    </section>
+
+    <main id="desk">
+      <div class="title">
+        <h2>Write to Post</h2>
+        <p>This is a practice address with test dollars, so you don't need your own.</p>
+      </div>
+
+      <div class="letters">
+        <form id="compose" class="paper">
+          <label for="from">From</label>
+          <output id="from"></output>
+          <label for="to">To</label>
+          <output id="to"></output>
+          <label for="subject">Subject</label>
+          <input
+            id="subject"
+            name="subject"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            maxlength="200"
+            placeholder="Balance, Send, Lend or Cancel"
+            required
+          />
+          <button>Send</button>
+          <!-- What the network charges for a payment. We pay it. -->
+          <div class="postage" aria-hidden="true"><span>0.02 XLM</span></div>
+        </form>
+        <ol id="steps" aria-label="Emails to try, in this order"></ol>
+
+        <h3 id="inbox-title">Your inbox</h3>
+        <p id="problem" role="alert" hidden></p>
+        <ol id="letters" aria-labelledby="inbox-title" aria-live="polite"></ol>
+        <p id="empty">
+          Press Send to open an account. The answer arrives here in about five seconds, which is how
+          long Stellar takes.
+        </p>
+      </div>
+
+      <div class="ledger">
+        <section aria-labelledby="account-title">
+          <h3 id="account-title">Your account</h3>
+          <div id="account"></div>
+        </section>
+        <section aria-labelledby="round-title">
+          <h3 id="round-title">Lending round <span id="closes"></span></h3>
+          <div id="round"></div>
+        </section>
+      </div>
+    </main>
+
+    <section class="proof" id="proof">
+      <div class="title">
+        <h2>The email is the signature</h2>
+        <p>
+          Your mail provider signs these lines, and that signature is what approves the payment.
+          Change anything in them and the contract refuses.
+        </p>
+      </div>
+      <form id="hand-in">
+        <div class="paper">
+          <textarea
+            id="original"
+            aria-label="The signed email"
+            rows="17"
+            spellcheck="false"
+            autocapitalize="off"
+            required
+          ></textarea>
+          <img class="seal" id="seal" src="/art/seal.webp" width="560" height="560" alt="" />
+        </div>
+        <ul id="tricks" aria-label="Ways to cheat"></ul>
+        <button class="button">Hand it to the contract</button>
+        <button type="button" class="link" id="restore" hidden>Undo my changes</button>
+      </form>
+      <div>
+        <h3>What the contract checks <span id="verdict" role="status"></span></h3>
+        <ol id="checks" aria-live="polite"></ol>
+        <p>Then it approves the one call that the subject asks for, and nothing else.</p>
+      </div>
+    </section>
+
+    <div class="reading" id="how">
+      <section>
+        <h2>How it works</h2>
+        <ol>
+          <li>You send an email. The subject line says what to do.</li>
+          <li>Your mail provider signs it, as it does with all your mail.</li>
+          <li>
+            Your account on Stellar checks that signature, and that the email asks for exactly this
+            payment. Then the money moves, and that email can't be used again.
+          </li>
+        </ol>
+        <p>
+          Your account is a normal Stellar account, with an address that follows from your email
+          address. Money can be sent to it before you have ever written to us.
+        </p>
+        <p>The first time you pay someone new, we ask you to confirm with a second email.</p>
+      </section>
+
+      <section>
+        <h2>Who it's for</h2>
+        <p>
+          <b>Savers.</b> In
+          <a href="https://press.opera.com/2026/12/10/state-of-mobile-web-africa-2026/"
+            >Opera's 2026 survey</a
+          >
+          of African internet users, 41% of those in Nigeria had saved in stablecoins, against 23%
+          in a dollar bank account or cash. That takes a wallet today. Everyone who uses Gmail
+          already has what this needs.
+        </p>
+        <p>
+          <b>Borrowers.</b> People and firms who hold tokenized Treasury funds and need dollars for
+          some weeks without selling.
+        </p>
+      </section>
+
+      <section>
+        <h2>What you have to trust</h2>
+        <ul>
+          <li>Your mail provider. It could write emails in your name.</li>
+          <li>Your inbox. Whoever can send from it can use your account.</li>
+          <li>
+            Our list of the providers' public keys. A wrong key would let someone forge emails, so
+            new ones are public and wait a day before they count.
+          </li>
+        </ul>
+        <p>
+          You don't have to trust our server. It can lose or delay an email, but it can't change one
+          or move your money. If it never picks yours up, you can paste the original above.
+        </p>
+      </section>
+
+      <section>
+        <h2>What isn't real yet</h2>
+        <ul>
+          <li>The dollars, and the Treasury tokens that borrowers lock, are test tokens we made.</li>
+          <li>The borrower is a program of ours.</li>
+          <li>
+            A day lasts <span id="day"></span> seconds, so a 30-day loan takes
+            <span id="month"></span> minutes.
+          </li>
+          <li>Email addresses and amounts are visible to everyone on the test network.</li>
+          <li id="real-email"></li>
+        </ul>
+      </section>
+    </div>
+
+    <footer>
+      <div>
+        <p class="wordmark" aria-hidden="true">Post</p>
+        <a class="button" href="#desk">Write an email</a>
+      </div>
+      <section aria-labelledby="contracts-title">
+        <h2 id="contracts-title">Contracts on Stellar's test network</h2>
+        <ul id="contracts"></ul>
+      </section>
+    </footer>
+  </body>
+</html>

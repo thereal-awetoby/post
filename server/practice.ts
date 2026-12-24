@@ -1,0 +1,86 @@
+// Mailboxes on the page, for trying everything without using a real address.
+// What people write here is signed by our own test provider and then handled
+// exactly like real email.
+
+import { Limit, Refusal } from "./limit.ts";
+import type { Message } from "./messages.ts";
+import type { Provider } from "./provider.ts";
+import type { Relay } from "./relay.ts";
+
+export interface Letter extends Omit<Message, "to"> {
+  time: number;
+  /** The email this answers: its subject, and its headers as they were sent. */
+  about?: { subject: string; original: string };
+}
+
+type Holdings = ReturnType<Relay["holdings"]>;
+
+const LETTERS_KEPT = 50;
+/** How long to believe what we last read about an account, in milliseconds. */
+const FRESH = 10_000;
+
+export class Practice {
+  readonly #provider: Provider;
+  readonly #relay: Relay;
+  readonly #payTo: string;
+  readonly #limit = new Limit(30, 600);
+  readonly #boxes = new Map<string, Letter[]>();
+  readonly #holdings = new Map<string, { read: Holdings; time: number }>();
+
+  constructor(provider: Provider, relay: Relay, payTo: string) {
+    this.#provider = provider;
+    this.#relay = relay;
+    this.#payTo = payTo;
+  }
+
+  /** Practice addresses are long and random, so nobody can use someone else's. */
+  isGuest(address: string): boolean {
+    return /^guest-[a-z0-9]{12}@/.test(address) && this.isOurs(address);
+  }
+
+  isOurs(address: string): boolean {
+    return address.endsWith(`@${this.#provider.domain}`);
+  }
+
+  /** Sends an email from a practice address. The answers go to its mailbox. */
+  async write(from: string, subject: string) {
+    if (!this.isGuest(from)) throw new Refusal("That isn't a practice address.");
+    if (!subject.trim() || subject.length > 200 || !/^[ -~]*$/.test(subject)) {
+      throw new Refusal("Write a subject of up to 200 plain letters.");
+    }
+    this.#limit.count(from);
+    const raw = this.#provider.write(from, this.#payTo, subject);
+    const [original] = raw.toString("latin1").replaceAll("\r\n", "\n").split("\n\n");
+    const messages = await this.#relay.handle(raw);
+    // Practice emails never reach real inboxes, or anyone could use us for spam.
+    this.deliver(messages.filter(({ to }) => to === from), { subject, original });
+    this.deliver(messages.filter(({ to }) => to !== from && this.isOurs(to)));
+  }
+
+  deliver(messages: Message[], about?: Letter["about"]) {
+    for (const { to, ...message } of messages) {
+      const box = this.#boxes.get(to) ?? [];
+      box.unshift({ ...message, time: Date.now(), about });
+      this.#boxes.set(to, box.slice(0, LETTERS_KEPT));
+      this.#holdings.delete(to);
+    }
+  }
+
+  /** What the page shows a guest: their letters, and what is in their account. */
+  async read(address: string) {
+    if (!this.isGuest(address)) return { letters: [], account: null };
+    const account = await this.#look(address);
+    return { letters: this.#boxes.get(address) ?? [], account };
+  }
+
+  /** Pages ask every few seconds, which is more often than we want to ask Stellar. */
+  #look(address: string): Holdings {
+    const last = this.#holdings.get(address);
+    if (last && Date.now() - last.time < FRESH) return last.read;
+    const read = this.#relay.holdings(address);
+    this.#holdings.set(address, { read, time: Date.now() });
+    const forget = () => this.#holdings.delete(address);
+    read.then((found) => found ?? forget(), forget);
+    return read;
+  }
+}

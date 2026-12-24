@@ -1,0 +1,19 @@
+[package]
+name = "post-mail"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+post-core = { workspace = true }
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+post-account = { path = "../account" }
+post-auction = { path = "../auction" }
+rsa = { version = "0.9", features = ["sha2"] }
+soroban-sdk = { workspace = true, features = ["testutils"] }
