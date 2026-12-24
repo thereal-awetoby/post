@@ -3,6 +3,15 @@
 :root {
   /** The painting, for when it can't move. */
   --still: url("/art/hero.webp") 62% 100% / cover;
+  /** How wide the gold frames are. */
+  --band: clamp(1.625rem, 3.6vw, 3.625rem);
+}
+
+/* The corners of a frame are 1.4 bands long. In whole pixels, they leave no gaps. */
+@supports (width: round(1px, 1px)) {
+  :root {
+    --band: round(clamp(1.625rem, 3.6vw, 3.625rem), 5px);
+  }
 }
 
 /* Two lines at any size. */
@@ -88,6 +97,26 @@ h1 {
   background:
     url("/art/sky-night-small.webp") 72% 100% / cover,
     linear-gradient(#111c4b, #192255 25%, #3c305d 50%, #8c5167 75%, #9b5561);
+}
+
+#gilt::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--band) * -0.96);
+  box-shadow: 0 calc(var(--band) * 0.5) var(--band) rgb(0 0 0 / 0.55),
+    0 calc(var(--band) * 1.4) calc(var(--band) * 2.6) rgb(0 0 0 / 0.5);
+}
+
+/* The corners are longer than the frame is wide and reach over the picture. */
+#gilt::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--band) * -1);
+  border: calc(var(--band) * 1.4) solid transparent;
+  border-image: url("/art/frame.webp") 161 round;
+  pointer-events: none;
 }
 
 /* For browsers that can't draw the painting. */
@@ -252,6 +281,7 @@ header .button {
 }
 
 #statement img {
+  border-radius: 1.75rem;
   background: #6d7ea5;
   position: absolute;
   height: auto;
@@ -281,6 +311,10 @@ header .button {
   padding: clamp(5rem, 11vw, 10rem) var(--edge) clamp(3rem, 6vw, 6rem);
 }
 
+#proof .mailcard:not(.sealed) {
+  background: #eff1f5;
+}
+
 .title {
   display: grid;
   grid-template-columns: 2fr 1fr;
@@ -307,12 +341,12 @@ header .button {
 }
 
 .more .button {
-  background: var(--ink);
+  background: var(--blue);
   color: #fff;
 }
 
 .more .button:hover {
-  background: var(--blue);
+  background: #0c36ab;
 }
 
 .title p {
@@ -332,6 +366,7 @@ header .button {
 }
 
 #how img {
+  border-radius: 1.5rem;
   background: #5d4a4e;
   display: block;
   width: 100%;
@@ -578,30 +613,10 @@ footer :is(p, li) {
   }
 
   .title,
-  .sides,
+  .pair,
   #facts,
   footer {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sides {
-    gap: 2rem;
-  }
-
-  #original,
-  #letter {
-    height: auto;
-    max-height: 22rem;
-  }
-
-  #letter {
-    max-height: none;
-    padding-bottom: 6.5rem;
-  }
-
-  #seal {
-    width: 8.5rem;
-    transform: translate(0, 22%);
   }
 
   #how ol {
@@ -622,10 +637,6 @@ footer :is(p, li) {
   #opening p {
     width: 52vw;
     font-size: 0.9375rem;
-  }
-
-  #sealed {
-    grid-template-columns: 6.5rem minmax(0, 1fr);
   }
 
   #how li {

@@ -1,11 +1,26 @@
-// The inbox: a line for each letter, and next to them the page of one.
+// The inbox: a row for each letter, and the page of one. On phones the page is
+// a sheet that comes up from below.
 
-import { $, brief, button, clock, EXPLORER, link, tag } from "./dom.js";
+import { $, brief, button, clock, EXPLORER, icon, link, tag } from "./dom.js";
 
 /** What an email goes through. The last one is done when the answer is here. */
 const STEPS = { signed: "Signed", sealed: "Sealed", checked: "Checked", sent: "On Stellar" };
 
+/** What letters are about, by their subject: a sign, a few words, and an amount. */
+const KINDS = [
+  [/^Your account is open/, "mail", () => "Your account is open"],
+  [/^You have (?<sum>\S+) USDC/, "sync", () => "Your balance"],
+  [/^Confirm (?<sum>\S+) USDC to/, "clock", () => "Please confirm"],
+  [/^Sent (?<sum>\S+) USDC to (?<who>\S+)/, "out", ({ who }) => `To ${short(who)}`],
+  [/^(?<who>\S+) sent you (?<sum>\S+) USDC/, "in", ({ who }) => `From ${short(who)}`],
+  [/^Your (?<sum>\S+) USDC is in the next round/, "lend", () => "Offer to lend"],
+  [/^Lent (?<sum>\S+) USDC at (?<rate>\S+)/, "lend", ({ rate }) => `Lent at ${rate}`],
+  [/^(?<sum>\S+) USDC is back/, "in", () => "Loan paid back"],
+];
+const SIGNS = { out: "−", in: "+" };
+
 const idOf = ({ time, subject }) => `${time} ${subject}`;
+const short = (who) => (who.length > 40 ? `${who.slice(0, 6)}…${who.slice(-6)}` : who);
 /** What the page says as long as there are no letters. */
 const invitation = [...$("page").childNodes];
 /** The letters that have been open. */
@@ -17,6 +32,15 @@ let rows = new Map();
 let open = null;
 let drawn = "";
 
+$("page").addEventListener("click", ({ target }) => target.closest(".close") && lift(false));
+document.addEventListener("keydown", ({ key }) => key === "Escape" && lift(false));
+document.addEventListener("click", (event) => {
+  // The way it took, because what was pressed may be gone from the page by now.
+  const inside = event.composedPath().some(({ id }) => ["page", "compose", "letters"].includes(id));
+  if (!inside) lift(false);
+});
+pullDown($("page"));
+
 /** `does` has `send` for an email with this subject, and `inspect` for the one a letter answers. */
 export function showLetters(letters, does, { first = false, answered = false } = {}) {
   const now = JSON.stringify(letters);
@@ -26,9 +50,14 @@ export function showLetters(letters, does, { first = false, answered = false } =
   if (first) for (const letter of letters) read.add(idOf(letter));
   rows = new Map(letters.map((letter) => [idOf(letter), row(letter)]));
   $("letters").replaceChildren(...[...rows.values()].map((element) => tag("li", element)));
-  if (!letters.length) return $("page").replaceChildren(...invitation);
+  $("none").hidden = letters.length > 0;
+  if (!letters.length) {
+    lift(false);
+    return $("page").replaceChildren(...invitation);
+  }
   // Letters that come by themselves don't push away the one that is being read.
   turnTo(answered || !rows.has(open) ? idOf(letters[0]) : open, answered);
+  if (answered) lift(true);
 }
 
 /** Shows how far an email has come. `reach` marks another step as done. */
@@ -41,8 +70,10 @@ export function showSending(subject) {
   const track = tag("ol", steps);
   mark(null);
   drawn = "";
-  $("page").className = "sending";
+  $("page").classList.remove("fresh");
+  $("page").classList.add("sending");
   $("page").replaceChildren(tag("h3", brief(subject)), track);
+  lift(true);
   return {
     reach(name) {
       const index = steps.findIndex(({ dataset }) => dataset.name === name);
@@ -53,11 +84,17 @@ export function showSending(subject) {
   };
 }
 
+/** Brings the sheet up in the mailbox, or puts it away. In a wide window there is none. */
+function lift(yes) {
+  document.body.classList.toggle("reading", yes && document.body.dataset.open === "mailbox");
+}
+
 function turnTo(id, fresh = false) {
   read.add(id);
   mark(id);
   const at = latest.findIndex((letter) => idOf(letter) === id);
-  $("page").className = fresh ? "fresh" : "";
+  $("page").classList.remove("sending");
+  $("page").classList.toggle("fresh", fresh);
   $("page").replaceChildren(...page(latest[at], latest.slice(0, at)));
 }
 
@@ -71,16 +108,29 @@ function mark(id) {
 }
 
 function row(letter) {
-  const parts = [tag("b", letter.subject), tag("time", clock(letter.time)), tag("span", letter.text[0])];
-  return button(parts, () => {
-    turnTo(idOf(letter));
-    $("page").scrollIntoView({ block: "nearest" });
-  });
+  const [pattern, sign, words] = KINDS.find(([kind]) => kind.test(letter.subject)) ?? [];
+  const { sum, ...parts } = letter.subject.match(pattern ?? /^/).groups ?? {};
+  const element = button(
+    [
+      tag("span", icon(sign ?? "mail"), "badge"),
+      tag("b", words?.(parts) ?? letter.subject),
+      tag("time", clock(letter.time)),
+      ...(sum ? [tag("span", `${SIGNS[sign] ?? ""}${sum}`, "sum")] : []),
+    ],
+    () => {
+      turnTo(idOf(letter));
+      lift(true);
+    },
+  );
+  element.setAttribute("aria-label", `${letter.subject}, ${clock(letter.time)}`);
+  return element;
 }
 
 function page({ subject, text, actions: next, hash, time, about }, later) {
-  const parts = [tag("h3", subject)];
-  if (hash) parts.unshift(postmark(hash, time));
+  const close = button(icon("close"), () => {}, "close");
+  close.setAttribute("aria-label", "Close");
+  const parts = [close, tag("h3", subject)];
+  if (hash) parts.splice(1, 0, postmark(hash, time));
   if (about) parts.push(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
   parts.push(...text.map((line) => tag("p", line)));
 
@@ -89,12 +139,12 @@ function page({ subject, text, actions: next, hash, time, about }, later) {
     const used = later.some((letter) => letter.about?.subject === action.subject);
     const left = (action.until ?? Infinity) - Date.now();
     if (used || left <= 0) continue;
-    const element = button(action.label, () => actions.send(action.subject, element));
+    const element = button(action.label, () => actions.send(action.subject, element), "button");
     if (left < Infinity) setTimeout(() => element.remove(), left);
     choices.append(element);
   }
   if (about) {
-    choices.append(button("See what Stellar saw", () => actions.inspect(about), "second"));
+    choices.append(button("What Stellar saw", () => actions.inspect(about), "button quiet"));
   }
   if (choices.children.length) parts.push(choices);
   return parts;
@@ -119,4 +169,29 @@ function postmark(hash, time) {
       <text x="50" y="63" font-size="14">${clock(time)}</text>
     </svg>`;
   return mark;
+}
+
+/** Lets a finger pull the sheet down and away. */
+function pullDown(sheet) {
+  let from = null;
+  let way = 0;
+  const start = ({ touches }) => {
+    from = sheet.scrollTop <= 0 ? touches[0].clientY : null;
+    way = 0;
+  };
+  const move = ({ touches }) => {
+    if (from === null) return;
+    way = Math.max(0, touches[0].clientY - from);
+    sheet.style.transition = "none";
+    sheet.style.transform = `translateY(${way}px)`;
+  };
+  const end = () => {
+    sheet.style.transition = sheet.style.transform = "";
+    if (way > 90) lift(false);
+    from = null;
+  };
+  sheet.addEventListener("touchstart", start, { passive: true });
+  sheet.addEventListener("touchmove", move, { passive: true });
+  sheet.addEventListener("touchend", end);
+  sheet.addEventListener("touchcancel", end);
 }

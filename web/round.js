@@ -64,8 +64,10 @@ export function showRound(overview, account) {
       : `${verb} up to ${percent(bid.rate)} for ${bid.amount}`;
   };
   $("round").innerHTML = dial(shown, top, rate, lastRate);
+  $("round").append(tag("p", closesIn(), "closing"));
+  // The app has a place of its own for the offers.
+  if ($("offers")) return showOffers(shown, hidden, { mine, name });
   $("round").append(
-    tag("p", closesIn(), "closing"),
     tag("ul", [
       ...shown.map((bid) => tag("li", [tag("b", name(bid)), ` ${wants(bid)}`], bid.kind)),
       ...(hidden > 0 ? [tag("li", `And ${hidden} more`)] : []),
@@ -73,6 +75,23 @@ export function showRound(overview, account) {
     tag("p", explain(lends, borrows, rate), "rule"),
     tag("div", terms.map(({ days }) => choice(days, days === term.days)), "terms"),
   );
+}
+
+function showOffers(shown, hidden, { mine, name }) {
+  const rows = shown.map((bid) =>
+    tag(
+      "li",
+      [
+        tag("b", name(bid)),
+        tag("span", bid.kind === "lend" ? `${percent(bid.rate)} or more` : `Up to ${percent(bid.rate)}`),
+        tag("strong", bid.amount),
+      ],
+      `${bid.kind}${mine(bid) ? " mine" : ""}`,
+    ),
+  );
+  if (hidden > 0) rows.push(tag("li", `And ${hidden} more`, "more"));
+  if (!shown.length) rows.push(tag("li", "Nobody yet. Yours can be the first.", "more"));
+  $("offers").replaceChildren(...rows);
 }
 
 function choice(days, pressed) {
@@ -136,7 +155,7 @@ function point(part, radius) {
 
 function node(part, radius) {
   const [x, y] = point(part, radius);
-  return `<rect class="node" x="${x - 4}" y="${y - 4}" width="8" height="8" />`;
+  return `<circle class="node" cx="${x}" cy="${y}" r="5" />`;
 }
 
 function arc(radius, from, to) {

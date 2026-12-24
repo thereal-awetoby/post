@@ -1,4 +1,4 @@
-/* What both pages share: type, buttons, gold frames, a sealed letter, and the
+/* What both pages share: type, buttons, an email and its sealed letter, and the
    arch with the lending round. */
 
 @font-face {
@@ -17,15 +17,6 @@
   --soft: rgb(255 255 255 / 0.66);
   --faint: rgb(255 255 255 / 0.22);
   --edge: clamp(1.25rem, 5vw, 5.5rem);
-  /** How wide the gold frames are. */
-  --band: clamp(1.625rem, 3.6vw, 3.625rem);
-}
-
-/* The corners of a frame are 1.4 bands long. In whole pixels, they leave no gaps. */
-@supports (width: round(1px, 1px)) {
-  :root {
-    --band: round(clamp(1.625rem, 3.6vw, 3.625rem), 5px);
-  }
 }
 
 * {
@@ -113,7 +104,8 @@ button {
 
 .button {
   display: inline-block;
-  padding: 0.8em 1.25em;
+  padding: 0.85em 1.5em;
+  border-radius: 99px;
   background: #fff;
   color: var(--ink);
   font-weight: 500;
@@ -129,28 +121,6 @@ button {
 button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.gilded::before,
-#gilt::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: calc(var(--band) * -0.96);
-  box-shadow: 0 calc(var(--band) * 0.5) var(--band) rgb(0 0 0 / 0.55),
-    0 calc(var(--band) * 1.4) calc(var(--band) * 2.6) rgb(0 0 0 / 0.5);
-}
-
-/* The corners are longer than the frame is wide and reach over the picture. */
-.gilded::after,
-#gilt::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  inset: calc(var(--band) * -1);
-  border: calc(var(--band) * 1.4) solid transparent;
-  border-image: url("/art/frame.webp") 161 round;
-  pointer-events: none;
 }
 
 .brand {
@@ -198,6 +168,7 @@ button:disabled {
   height: 0.4375rem;
   box-shadow: inset 0 0 0 1px #fff;
   transform: translate(-50%, -50%);
+  border-radius: 50%;
 }
 
 #climb span {
@@ -227,75 +198,56 @@ button:disabled {
   will-change: transform;
 }
 
-.sides {
+/* An email, next to what is left of it on Stellar. */
+.pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0;
-  margin-top: clamp(2.5rem, 5vw, 5rem);
+  gap: 1rem;
+  margin-top: clamp(2.5rem, 5vw, 4.5rem);
 }
 
-.sides h3 {
-  margin-bottom: 0.875rem;
-}
-
-.sides > div {
-  display: flex;
-  flex-direction: column;
-}
-
-#original,
-#letter {
-  flex: 1;
-  height: 27rem;
-  padding: clamp(1.25rem, 2.4vw, 2.25rem);
-}
-
-#original {
-  overflow: auto;
-  background: #eef1f6;
-  font: 0.875rem / 1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-#letter {
+.mailcard {
   position: relative;
-  background: var(--ink);
+  overflow: hidden;
+  padding: 1.625rem;
+  border-radius: 1.75rem;
+  background: #fff;
+}
+
+.sealed {
+  background: #101115;
   color: #fff;
 }
 
-#sealed {
+.mailcard dl {
   display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr);
-  gap: 0.6rem 1rem;
-  font-size: 0.9375rem;
+  gap: 0.75rem;
+  margin-top: 1.125rem;
 }
 
-#sealed dt {
-  color: var(--soft);
+.mailcard dl > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 1rem;
 }
 
-#sealed dd {
+.mailcard dt {
+  color: var(--faded);
+}
+
+.mailcard dd {
   overflow-wrap: anywhere;
 }
 
-#sealed > p {
-  grid-column: 1 / -1;
-  max-width: 24em;
+.sealed :is(dt, dl > p) {
   color: var(--soft);
 }
 
-#sealed .long {
-  overflow: hidden;
-  max-height: 6.4rem;
-  color: var(--soft);
-  font: 0.75rem / 1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  white-space: pre-wrap;
-  word-break: break-all;
-  mask-image: linear-gradient(#000 45%, transparent);
+.sealed dl > p {
+  max-width: 22em;
 }
 
-#sealed .changed {
+.changed dd {
   color: #ff9d8f;
 }
 
@@ -307,10 +259,12 @@ button:disabled {
 .bar {
   display: inline-block;
   width: 6.5em;
-  height: 1.05em;
+  height: 1em;
   margin-right: 0.125em;
+  border-radius: 0.35em;
   background: #fff;
-  vertical-align: -0.17em;
+  vertical-align: -0.14em;
+  transform-origin: 0 0;
 }
 
 .fresh .bar {
@@ -320,17 +274,15 @@ button:disabled {
 @keyframes strike {
   from {
     transform: scaleX(0);
-    transform-origin: 0 0;
   }
 }
 
 #seal {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 10.5rem;
+  right: 0.5rem;
+  bottom: 0.25rem;
+  width: 8.5rem;
   height: auto;
-  transform: translate(18%, 26%);
 }
 
 .fresh #seal {
@@ -344,16 +296,16 @@ button:disabled {
 @keyframes press {
   from {
     opacity: 0;
-    transform: translate(18%, 10%) scale(1.7) rotate(-14deg);
+    transform: translateY(-16%) scale(1.7) rotate(-14deg);
   }
 }
 
 @keyframes shake {
   25% {
-    transform: translate(13%, 26%) rotate(-5deg);
+    transform: translateX(-5%) rotate(-5deg);
   }
   60% {
-    transform: translate(22%, 26%) rotate(4deg);
+    transform: translateX(4%) rotate(4deg);
   }
 }
 
@@ -427,6 +379,10 @@ button:disabled {
   transition: stroke-dashoffset 1s linear;
 }
 
+.dial :is(.lend, .borrow, .time) {
+  stroke-linecap: round;
+}
+
 .dial .lend {
   stroke: #fff;
   stroke-width: 3.5;
@@ -444,6 +400,7 @@ button:disabled {
 
 .dial .node {
   fill: #fff;
+  stroke: none;
 }
 
 .dial text {
@@ -461,19 +418,36 @@ button:disabled {
 .terms {
   grid-area: 1 / 1;
   align-self: end;
-  display: flex;
-  margin-bottom: calc(var(--dial) * 0.23);
+  margin-bottom: calc(var(--dial) * 0.22);
+  background: rgb(10 26 74 / 0.42);
 }
 
-.terms button {
-  padding: 0.55em 0.95em;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+/* A choice between two. */
+.segments,
+.terms {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 99px;
+}
+
+.segments {
+  background: #e2e6ee;
+}
+
+:is(.segments, .terms) button {
+  padding: 0.55em 1em;
+  border-radius: 99px;
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.25;
+  text-align: center;
+  transition: background-color 0.25s;
 }
 
-.terms [aria-pressed="true"] {
+:is(.segments, .terms) [aria-pressed="true"] {
   background: #fff;
   color: var(--ink);
 }
@@ -497,6 +471,7 @@ button:disabled {
   width: 0.5rem;
   height: 0.5rem;
   margin-right: 0.6rem;
+  border-radius: 50%;
   background: #fff;
 }
 
@@ -516,4 +491,24 @@ button:disabled {
   max-width: 34em;
   margin-top: 0.75rem;
   color: var(--soft);
+}
+
+@media (max-width: 40rem) {
+  .mailcard {
+    padding: 1.375rem;
+  }
+
+  .mailcard dl > div {
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .bar {
+    width: 5em;
+  }
+
+  #seal {
+    right: 0.625rem;
+    width: 4.5rem;
+  }
 }

@@ -2,19 +2,20 @@
 // round, what Stellar saw, and the way out if our server is ever gone.
 
 import { api } from "./api.js";
-import { $, button, clock, EXPLORER, link, percent, tag } from "./dom.js";
+import { $, button, EXPLORER, icon, link, percent, tag } from "./dom.js";
 import { createFlights } from "./flight.js";
 import { showLetters, showSending } from "./letters.js";
 import { setUpOffer } from "./offer.js";
-import { preview, setUpTricks, showEmail } from "./proof.js";
+import { preview, setUpTricks, showEmail, turn } from "./proof.js";
 import { showRound, showTime } from "./round.js";
 
 const REFRESH = 5_000;
 const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const STEPS = [
-  "Balance",
-  "Send 5 USDC to tunde@practice.test",
-  "Lend 100 USDC for 30 days at 3%",
+/** What the three buttons write, in the order that a new visitor tries them. */
+const ACTIONS = [
+  ["Balance", "sync", "Balance"],
+  ["Send", "out", "Send 5 USDC to tunde@practice.test"],
+  ["Lend", "lend", "Lend 100 USDC for 30 days at 3%"],
 ];
 
 const views = [...document.querySelectorAll("[data-view]")];
@@ -26,15 +27,21 @@ let waiting = false;
 
 addEventListener("hashchange", showView);
 showView();
-$("from").textContent = guest;
-$("steps").append(
-  ...STEPS.map((subject) => tag("li", button(subject, () => compose(subject)))),
+$("actions").append(
+  ...ACTIONS.map(([label, sign, subject]) =>
+    tag("li", button([icon(sign), label], () => compose(subject), "glass")),
+  ),
 );
 $("compose").addEventListener("submit", (event) => {
   event.preventDefault();
   send($("subject").value, event.submitter ?? $("send"));
 });
 $("subject").addEventListener("input", showPreview);
+$("subject").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  $("compose").requestSubmit($("send"));
+});
 $("copy-code").addEventListener("click", copy);
 $("copy-command").addEventListener("click", copy);
 setUpOffer(send);
@@ -71,12 +78,17 @@ function guestAddress() {
 }
 
 function compose(subject) {
+  if (document.body.dataset.open !== "mailbox") location.hash = "mailbox";
   $("subject").value = subject;
-  $("subject").focus({ preventScroll: true });
+  // On phones this would bring up the keyboard, and the words are there already.
+  if (matchMedia("(pointer: fine)").matches) $("subject").focus({ preventScroll: true });
   showPreview();
 }
 
 function showPreview() {
+  // As high as its words need.
+  $("subject").style.height = "auto";
+  $("subject").style.height = `${$("subject").scrollHeight}px`;
   preview(guest, $("to").textContent, $("subject").value);
 }
 
@@ -84,6 +96,7 @@ function showPreview() {
 async function send(subject, from, report) {
   if (waiting) return {};
   busy(true);
+  $("subject").blur();
   $("problem").hidden = true;
   const letter = flights.send(from);
   const sending = showSending(subject);
@@ -99,7 +112,7 @@ async function send(subject, from, report) {
   $("problem").textContent = error ?? "";
   $("problem").hidden = !error;
   showMailbox(error ? mailbox : box, { answered: true });
-  if (!error && ["", subject].includes($("subject").value)) $("subject").value = nextStep() ?? "";
+  if (!error && ["", subject].includes($("subject").value)) suggest();
   refresh();
   return { error, answer: mailbox.letters[0] };
 }
@@ -115,7 +128,7 @@ async function ask(letter) {
 /** One thing at a time, because each email changes what the next one can do. */
 function busy(yes) {
   waiting = yes;
-  for (const element of document.querySelectorAll("form .button, .actions button, #tricks button")) {
+  for (const element of document.querySelectorAll("form .button, #page .button, #tricks button")) {
     element.disabled = yes;
   }
 }
@@ -127,10 +140,7 @@ async function refresh(first = false) {
   ]);
   if (!round.error) showOverview(round);
   if (!box.error && !waiting) showMailbox(box, { first: first === true });
-  if (first === true) {
-    $("subject").value = nextStep() ?? "";
-    showPreview();
-  }
+  if (first === true) suggest();
 }
 
 /** When our newest letter came. We only ask for later ones. */
@@ -144,8 +154,8 @@ function showMailbox(box, how = {}) {
   showLetters(mailbox.letters, { send, inspect }, how);
   showAccount(box.account, how.first);
   if (overview) showRound(overview, box.account);
-  for (const [index, item] of [...$("steps").children].entries()) {
-    item.classList.toggle("done", isDone(STEPS[index]));
+  for (const [index, item] of [...$("actions").children].entries()) {
+    item.classList.toggle("next", ACTIONS[index][2] === nextStep());
   }
   const answer = arrived.find(({ about }) => about);
   if (answer) showEmail(answer.about);
@@ -154,6 +164,7 @@ function showMailbox(box, how = {}) {
 /** Shows an earlier email next to what became of it on Stellar. */
 function inspect(about) {
   showEmail(about);
+  turn("stellar");
   location.hash = "stellar";
 }
 
@@ -165,37 +176,37 @@ function isDone(step) {
 }
 
 function nextStep() {
-  return STEPS.find((step) => !isDone(step));
+  return ACTIONS.map(([, , subject]) => subject).find((step) => !isDone(step));
+}
+
+/** Writes the email that a new visitor could send next. */
+function suggest() {
+  $("subject").value = nextStep() ?? "";
+  showPreview();
 }
 
 function showAccount(account, old) {
-  $("explorer").hidden = !account;
-  $("standing").textContent = !account
-    ? "Your first email opens it, with 200 test dollars to try things with."
-    : account.positions.length
-      ? ""
-      : "Nothing is lent out at the moment.";
-  count($("amount").firstChild, Number(account?.balance.replaceAll(",", "") ?? 0), old);
-  const positions = account?.positions ?? [];
-  $("positions").replaceChildren(
-    ...positions.map(({ days, amount, rate, closing, loan }) => {
-      if (loan) {
-        const back = `${loan.back} back at ${clock(loan.due * 1000)}`;
-        return tag("li", `${amount} lent at ${percent(rate)}, ${back}`);
-      }
-      return tag(
-        "li",
-        closing
-          ? `${amount} in the round that just closed. The rate comes in a moment`
-          : `${amount} on offer for ${days} days, at ${percent(rate)} or more`,
-      );
-    }),
-  );
+  count($("amount").firstElementChild, Number(account?.balance.replaceAll(",", "") ?? 0), old);
+  $("standing").textContent = account ? standing(account.positions) : "Opens with your first email";
   if (!account) return;
   $("explorer").href = `${EXPLORER}/contract/${account.account}`;
-  $("code").textContent = account.code;
-  $("command").textContent = `npm run leave -- ${account.code} letter.eml`;
+  const { code } = account;
+  const brief = `${code.slice(0, 8)}…${code.slice(-8)}`;
+  $("code").textContent = brief;
+  $("copy-code").dataset.copy = code;
+  $("command").textContent = `npm run leave -- ${code.slice(0, 4)}… letter.eml`;
+  $("copy-command").dataset.copy = `npm run leave -- ${code} letter.eml`;
   $("copy-code").hidden = $("copy-command").hidden = false;
+}
+
+/** The newest offer or loan in one line, with how many more there are. */
+function standing([newest, ...others]) {
+  if (!newest) return "";
+  const { amount, rate, closing, loan } = newest;
+  const more = others.length ? `, and ${others.length} more` : "";
+  if (loan) return `${amount} lent at ${percent(rate)}${more}`;
+  if (closing) return `${amount} in the round that just closed${more}`;
+  return `${amount} on offer at ${percent(rate)}${more}`;
 }
 
 /** Counts an amount up or down to its new value. */
@@ -218,17 +229,14 @@ function showOverview(now) {
   overview = now;
   countDown();
   showRound(now, mailbox.account);
+  if (!mailbox.account) $("explorer").href = `${EXPLORER}/contract/${now.contracts.mail}`;
   $("to").textContent = now.payTo;
   $("pay-to").textContent = now.payTo;
   $("real-email").replaceChildren(
-    "This inbox is for practice, with test dollars. ",
+    "This address is for practice, with test dollars.",
     ...(now.email
-      ? [
-          "You can do all of it from your own email too: write to ",
-          link(now.payTo, `mailto:${now.payTo}?subject=Balance`),
-          ".",
-        ]
-      : ["Our address for real email isn't switched on yet."]),
+      ? [" It all works from ", link("your own email", `mailto:${now.payTo}?subject=Balance`), " too."]
+      : []),
   );
 }
 
@@ -253,9 +261,9 @@ function flash() {
   $("star").classList.add("lit");
 }
 
-/** Copies what is written next to the button. */
+/** Copies what belongs to the button, and says so with a tick. */
 async function copy({ currentTarget: pressed }) {
-  await navigator.clipboard.writeText(pressed.previousElementSibling.textContent);
-  pressed.textContent = "Copied";
-  setTimeout(() => (pressed.textContent = "Copy"), 2_000);
+  await navigator.clipboard.writeText(pressed.dataset.copy);
+  pressed.replaceChildren(icon("check"));
+  setTimeout(() => pressed.replaceChildren(icon("copy")), 2_000);
 }

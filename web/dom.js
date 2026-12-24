@@ -18,6 +18,14 @@ export function button(label, action, className = "") {
   return element;
 }
 
+/** One of the signs at the top of the app's page. */
+export function icon(name) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  element.classList.add("icon");
+  element.innerHTML = `<use href="#i-${name}" />`;
+  return element;
+}
+
 export function link(label, url) {
   const element = tag("a", label);
   element.href = url;

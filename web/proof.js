@@ -6,19 +6,16 @@ import { $, button, clock, percent, tag } from "./dom.js";
 /** Ways to cheat, each as what it does to a sealed letter. */
 const TRICKS = {
   "Add a zero": ({ request, ...rest }) => ({ ...rest, request: request.with(2, request[2] * 10) }),
-  "Change the sender": ({ name, ...rest }) => ({ ...rest, name: `00${name.slice(0, -2)}` }),
   "Use it twice": (letter) => letter,
+  "Change the sender": ({ name, ...rest }) => ({ ...rest, name: `00${name.slice(0, -2)}` }),
 };
 
 /** In the order the contract goes through them, with the errors it gives. */
 const CHECKS = [
-  ["It was written less than a day ago", { 110: "It's more than a day old" }],
-  ["The mail provider's key is a known one", { 107: "The contract doesn't know this key" }],
-  [
-    "A signed email to us asks for exactly this",
-    { 112: "No signed email to us asks for this" },
-  ],
-  ["It hasn't been used before", { 111: "This email was used already" }],
+  ["Written less than a day ago", { 110: "More than a day old" }],
+  ["Signed with a known mail key", { 107: "Not a known mail key" }],
+  ["A signed email asks for exactly this", { 112: "No signed email asks for this" }],
+  ["Never used before", { 111: "This email was used already" }],
 ];
 
 const WHOLE = "/art/seal.webp";
@@ -31,15 +28,27 @@ let empty = true;
 /** Shows an email as it will be, until one was sent. */
 export function preview(from, to, subject) {
   if (!empty) return;
-  $("original").textContent = `From: ${from}\nTo: ${to}\nSubject: ${subject}`;
-  showLetter(null, "Nothing yet. Send an email that moves money to see what others can see of it.");
+  $("original").replaceChildren(...rows({ From: brief(from), To: to, Subject: subject }));
+  showLetter(null, "Nothing yet. Send an email that moves money, and see what is left of it here.");
 }
 
 /** `sealed` is only there if the contract accepted the email. */
 export function showEmail({ original, sealed = null }) {
   empty = false;
   genuine = sealed;
-  $("original").textContent = original;
+  const field = (name) => original.match(new RegExp(`^${name}: (.*)$`, "im"))?.[1] ?? "";
+  const provider = original.match(/\bd=([^;\s]+)/)?.[1] ?? "";
+  const signature = original.match(/\bb=([\s\S]+)$/)?.[1].replace(/\s/g, "") ?? "";
+  $("original").replaceChildren(
+    ...rows({
+      From: brief(field("From")),
+      To: field("To"),
+      Subject: field("Subject"),
+      Written: moment(Date.parse(field("Date"))),
+      "Signed by": provider,
+      Signature: `${signature.slice(0, 18)}…`,
+    }),
+  );
   $("letter").classList.add("fresh");
   showLetter(genuine, "Nothing. This email moved no money, so there was nothing to approve.");
   showChecks(genuine ? null : undefined);
@@ -47,30 +56,44 @@ export function showEmail({ original, sealed = null }) {
 
 /** `ask` hands a letter to the contract and returns what it says. */
 export function setUpTricks(ask) {
+  for (const choice of $("flip").children) {
+    choice.addEventListener("click", () => turn(choice.dataset.side));
+  }
   $("tricks").append(
     ...Object.entries(TRICKS).map(([label, change]) =>
       tag(
         "li",
-        button(label, async () => {
-          const letter = change(genuine);
-          $("letter").classList.remove("fresh");
-          showLetter(letter);
-          showChecks();
-          showVerdict(await ask(letter));
-        }),
+        button(
+          label,
+          async () => {
+            const letter = change(genuine);
+            $("letter").classList.remove("fresh");
+            turn("stellar");
+            showLetter(letter);
+            showChecks();
+            showVerdict(await ask(letter));
+          },
+          "button quiet",
+        ),
       ),
     ),
   );
 }
 
+/** Phones show one side at a time: "email" or "stellar". */
+export function turn(side) {
+  $("pair").dataset.side = side;
+  for (const choice of $("flip").children) {
+    choice.setAttribute("aria-pressed", choice.dataset.side === side);
+  }
+}
+
 function showVerdict({ error, refused = null }) {
   showChecks(error ? undefined : refused);
-  const words = error ?? (refused === null ? "ACCEPTED" : "REFUSED");
+  const words = error ?? (refused === null ? "Accepted" : "Refused");
   $("verdict").replaceChildren(tag("b", words, error ? "" : "stamp"));
   $("verdict").classList.toggle("bad", refused !== null);
-  if ($("verdict").getBoundingClientRect().bottom > innerHeight) {
-    $("verdict").scrollIntoView({ block: "center" });
-  }
+  $("checks").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 /** `refused` is an error number, null if all is well, or undefined if nobody asked. */
@@ -91,8 +114,7 @@ function showChecks(refused) {
 function showLetter(letter, note = "") {
   $("seal").hidden = letter === null;
   $("bait").textContent = genuine
-    ? "Anyone can copy this letter from Stellar and change it. " +
-      "Try that, and see what the contract says."
+    ? "Anyone can copy this letter from Stellar. Change it, and ask the contract."
     : "This takes a letter that went on Stellar. Send a payment first.";
   // An amount is the only thing that can get another zero.
   for (const [index, element] of [...$("tricks").children].entries()) {
@@ -103,44 +125,42 @@ function showLetter(letter, note = "") {
     showChecks();
     return;
   }
-  const [before, now] = [lines(genuine), lines(letter)];
-  $("sealed").replaceChildren(
-    ...Object.entries(now).flatMap(([label, content]) => {
-      const row = tag("dd", content);
-      const changed = row.textContent !== tag("dd", before[label]).textContent;
-      row.classList.toggle("changed", changed);
-      row.classList.toggle("long", label === "Proof");
-      return [tag("dt", label), row];
-    }),
+  const [before, now] = [genuine, letter].map((one) =>
+    Object.values(lines(one)).map((value) => tag("p", value).textContent),
   );
+  $("sealed").replaceChildren(...rows(lines(letter)));
+  for (const [index, row] of [...$("sealed").children].entries()) {
+    row.classList.toggle("changed", before[index] !== now[index]);
+  }
 }
 
+/** An address that fits on a phone. */
+const brief = (address) => address.replace(/^(.{9}).{5,}@/, "$1…@");
+
+const rows = (fields) =>
+  Object.entries(fields).map(([label, value]) => tag("div", [tag("dt", label), tag("dd", value)]));
+
 /** All that a sealed letter holds. */
-function lines({ domain, name, request, signed_at, id, key, proof }) {
-  const day = new Date(signed_at * 1000).toLocaleDateString("en-GB", { dateStyle: "medium" });
+function lines({ domain, name, request, signed_at, proof }) {
   return {
     From: hidden(domain),
-    "Their account": short(name),
-    ...wishes(request, domain),
-    Written: `${day}, ${clock(signed_at * 1000)}`,
-    Number: short(id),
-    "Mail key": short(key),
-    // The end of it, because it begins with many zeros.
-    Proof: `${(proof.length / 2).toLocaleString("en-US")} bytes\n…${proof.slice(-600)}`,
+    Account: `${name.slice(0, 8)}…${name.slice(-6)}`,
+    Written: moment(signed_at * 1000),
+    "Asks to": wish(request),
+    Proof: `${(proof.length / 2).toLocaleString("en-US")} bytes`,
+    Also: `${request[0] === "Send" ? "Three" : "Two"} more hashes`,
   };
 }
 
-function wishes([kind, first, cents, rate]) {
+function wish([kind, first, cents, rate]) {
   const amount = `${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })} USDC`;
   if (kind === "Send") {
     const [type, to, provider] = first;
-    if (type === "Stellar") return { "Asks to": `Send ${amount}`, "Into account": short(to) };
-    return { "Asks to": [`Send ${amount} to `, hidden(provider)], "Into account": short(to) };
+    if (type === "Stellar") return `Send ${amount} to ${to.slice(0, 6)}…${to.slice(-6)}`;
+    return [`Send ${amount} to `, hidden(provider)];
   }
-  if (kind === "Lend") {
-    return { "Asks to": `Lend ${amount} for ${first} days at ${percent(rate)} or more` };
-  }
-  return { "Asks to": kind === "Confirm" ? "Confirm a payment" : "Take back an offer" };
+  if (kind === "Lend") return `Lend ${amount} for ${first} days at ${percent(rate)} or more`;
+  return kind === "Confirm" ? "Confirm a payment" : "Take back an offer";
 }
 
 /** An address without its name. The real one could be longer or shorter. */
@@ -151,4 +171,7 @@ function hidden(provider) {
   return tag("span", [bar, `@${provider}`], "address");
 }
 
-const short = (text) => `${text.slice(0, 10)}…${text.slice(-8)}`;
+function moment(time) {
+  const day = new Date(time).toLocaleDateString("en-GB", { dateStyle: "medium" });
+  return `${day}, ${clock(time)}`;
+}
