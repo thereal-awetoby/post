@@ -1,0 +1,25 @@
+{
+  "name": "post",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "demo": "node demo/run.ts",
+    "start": "node --env-file=.env server/main.ts",
+    "deploy": "node server/setup.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.4.0"
+  },
+  "overrides": {
+    "axios": "^1.20.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

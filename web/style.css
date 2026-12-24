@@ -1,0 +1,1142 @@
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/font/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* Drawn after the letters that the Romans cut in stone. */
+@font-face {
+  font-family: Marcellus;
+  src: url("/font/marcellus.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --night: #060d24;
+  --soft: #b9c6ec;
+  --line: rgb(170 192 255 / 0.22);
+  --gold: #f3c676;
+  --paper: #f5f3ec;
+  --ink: #0b1433;
+  --faded: #575e76;
+  --blue: #0b3fd1;
+  --red: #b3151c;
+  --alarm: #ff8a80;
+  --display: Marcellus, "Palatino Linotype", Palatino, serif;
+  --gap: clamp(2.5rem, 7vw, 7rem);
+  --edge: max(clamp(1.125rem, 4.5vw, 4rem), (100vw - 76rem) / 2);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  overflow-x: clip;
+  background: var(--night);
+  color: #fff;
+  font: 400 1.0625rem/1.55 "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.5rem);
+  line-height: 1.06;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+button,
+.button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.75rem 1.375rem;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.button:hover {
+  background: var(--gold);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.link {
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The scene stays where it is while the page moves over it. See scene.js. */
+
+#scene,
+#sky,
+#air,
+#flight {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#scene {
+  z-index: -1;
+  overflow: hidden;
+  background: radial-gradient(circle, #183d92, #0c2463 30%, #071434 64%, var(--night));
+}
+
+#sky {
+  background-size: 5rem;
+}
+
+#flight {
+  z-index: 2;
+}
+
+#vault {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--vault, 125vw);
+  max-width: none;
+  height: auto;
+  translate: -50% -50%;
+  will-change: transform;
+}
+
+/* The opening. */
+
+header {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.125rem var(--edge);
+}
+
+header::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -3rem;
+  background: linear-gradient(rgb(6 13 36 / 0.7), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.brand {
+  font: 1.75rem/1 var(--display);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+header a {
+  text-decoration: none;
+}
+
+nav a:not(.button):hover {
+  text-decoration: underline;
+}
+
+nav .button {
+  padding: 0.5rem 1rem;
+}
+
+.opening {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 6rem 1.25rem 5rem;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+h1 {
+  max-width: 9.4em;
+  font-size: clamp(1.625rem, min(0.55rem + 7.3vw, 6.6vh), 3.75rem);
+  line-height: 1.04;
+}
+
+.opening > p {
+  max-width: 27rem;
+  margin-block: 1.25rem 1.75rem;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+.opening #clock {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 0.75rem rgb(6 13 36 / 0.9);
+  white-space: nowrap;
+}
+
+/* One sentence after the other, on the way up. */
+
+.statement {
+  height: 260vh;
+}
+
+.statement div {
+  position: sticky;
+  top: 0;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 6rem 1.25rem;
+  place-content: center;
+}
+
+.statement p {
+  max-width: 21em;
+  font: clamp(1.625rem, 1rem + 2.6vw, 3rem) / 1.24 var(--display);
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.statement span {
+  opacity: 0.2;
+  transition: opacity 0.35s;
+}
+
+.statement .lit {
+  opacity: 1;
+}
+
+/* The writing desk. */
+
+main,
+.proof,
+.reading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 3.5rem var(--gap);
+  padding: 7rem var(--edge);
+}
+
+main {
+  background: linear-gradient(transparent, rgb(6 13 36 / 0.78) 6rem, rgb(6 13 36 / 0.94) 22rem);
+}
+
+.title {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 1rem;
+}
+
+.title p {
+  max-width: 36rem;
+  color: var(--soft);
+  font-size: 1.1875rem;
+}
+
+h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+h3 span {
+  color: var(--soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.paper {
+  background: linear-gradient(115deg, #fbfaf5, var(--paper) 45%, #e9e6dc);
+  box-shadow: 0 1.75rem 3.5rem -0.5rem rgb(0 2 14 / 0.55);
+  color: var(--ink);
+}
+
+.paper :focus-visible {
+  outline-color: var(--blue);
+}
+
+#compose {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+#compose > :not(div) {
+  align-content: center;
+  padding: 1rem 1.375rem;
+}
+
+#compose output,
+#compose label:not([for="subject"]) {
+  border-bottom: 1px solid rgb(11 20 51 / 0.14);
+}
+
+/* A stamp with a perforated edge. */
+.postage {
+  position: absolute;
+  top: 0.875rem;
+  right: 1rem;
+  width: 72px;
+  height: 88px;
+  filter: drop-shadow(0 1px 1.5px rgb(11 20 51 / 0.45));
+  rotate: 2deg;
+}
+
+.postage span {
+  display: grid;
+  height: 100%;
+  padding-bottom: 0.4375rem;
+  border: 6px solid #fff;
+  background:
+    linear-gradient(transparent 55%, rgb(6 13 36 / 0.85)),
+    url("/art/vault-small.webp") 50% / 150% auto,
+    #14347c;
+  background-clip: padding-box;
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  mask:
+    radial-gradient(2.4px, #0000 97%, #000) -4px -4px / 8px 8px,
+    linear-gradient(#000 0 0) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  place-content: end center;
+}
+
+#compose label {
+  padding-right: 0;
+  color: var(--faded);
+}
+
+#compose output {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#compose input {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+::placeholder {
+  color: var(--faded);
+  font-weight: 400;
+  opacity: 1;
+}
+
+#compose :focus-visible {
+  outline-offset: -2px;
+}
+
+.paper button:not(.link) {
+  padding: 0.625rem 1.375rem;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+}
+
+.paper button:not(.link):hover:enabled {
+  background: var(--ink);
+}
+
+#compose button {
+  margin: 0.5rem;
+}
+
+#steps {
+  counter-reset: step;
+  margin-block: 1.25rem 3rem;
+}
+
+#steps li {
+  display: flex;
+  gap: 0.875rem;
+  padding-block: 0.25rem;
+  counter-increment: step;
+}
+
+#steps li::before {
+  width: 1rem;
+  color: var(--soft);
+  content: counter(step);
+  text-align: right;
+}
+
+#steps .done::before {
+  color: var(--gold);
+  content: "✓";
+}
+
+#empty,
+#problem {
+  padding-block: 1.125rem;
+  color: var(--soft);
+}
+
+#problem {
+  color: var(--alarm);
+  font-weight: 700;
+}
+
+/* Letters: the open one is a sheet of paper, the others wait in a row. */
+
+#letters > li {
+  border-bottom: 1px solid var(--line);
+}
+
+#letters > li:has([open]) {
+  border: 0;
+}
+
+details {
+  position: relative;
+}
+
+details[open] {
+  margin-block: 1.25rem;
+  padding: 1.5rem 1.75rem 1.75rem;
+  background: linear-gradient(115deg, #fbfaf5, var(--paper) 45%, #e9e6dc);
+  box-shadow: 0 1.75rem 3.5rem -0.5rem rgb(0 2 14 / 0.55);
+  color: var(--ink);
+}
+
+.stamped[open] {
+  min-height: 11rem;
+  padding-right: 10.5rem;
+}
+
+summary {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 0.875rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary h4 {
+  flex: 1;
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+summary time {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+summary::after {
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border: solid var(--soft);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  rotate: 45deg;
+}
+
+[open] > summary {
+  padding: 0;
+}
+
+[open] > summary h4 {
+  font: 1.75rem/1.15 var(--display);
+}
+
+[open] > summary time,
+[open] > summary::after {
+  display: none;
+}
+
+.letter p {
+  margin-top: 0.5rem;
+}
+
+.about {
+  color: var(--faded);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.375rem;
+  margin-top: 1.25rem;
+}
+
+.paper .link,
+details .link {
+  color: var(--blue);
+}
+
+details button:not(.link) {
+  padding: 0.625rem 1.375rem;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+}
+
+details button:not(.link):hover:enabled {
+  background: var(--ink);
+}
+
+.new details {
+  animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    rotate: x 60deg;
+    translate: 0 -2.5rem;
+  }
+}
+
+.sending {
+  padding-block: 1.125rem;
+}
+
+.sending::after {
+  display: block;
+  width: 30%;
+  height: 2px;
+  margin-top: 0.75rem;
+  background: var(--gold);
+  content: "";
+  animation: sending 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes sending {
+  to {
+    translate: 233%;
+  }
+}
+
+/* The postmark: this is on the ledger, since the time it shows. */
+
+.postmark {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  width: 7.5rem;
+  color: var(--blue);
+  rotate: var(--tilt);
+}
+
+.postmark svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.postmark text {
+  fill: currentColor;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.postmark circle {
+  fill: none;
+  stroke: currentColor;
+}
+
+.postmark path {
+  fill: none;
+}
+
+.new .postmark {
+  animation: stamp 0.22s 0.55s ease-in backwards;
+}
+
+.stamp {
+  animation: stamp 0.2s ease-in;
+}
+
+@keyframes stamp {
+  from {
+    scale: 1.7;
+    opacity: 0;
+  }
+}
+
+/* Your account, and the round as a dial. */
+
+.ledger {
+  align-content: start;
+  gap: 3.5rem;
+}
+
+.ledger,
+.proof > div:last-child {
+  position: relative;
+  display: grid;
+}
+
+.proof > div:last-child {
+  align-content: start;
+}
+
+/* The rule between the columns. */
+.ledger::before,
+.proof > div:last-child::before {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--gap) / -2);
+  border-left: 1px solid var(--line);
+  content: "";
+}
+
+.ledger::after,
+.proof > div:last-child::after {
+  position: absolute;
+  top: -2px;
+  left: calc(var(--gap) / -2 - 2px);
+  width: 5px;
+  height: 5px;
+  background: #fff;
+  content: "";
+}
+
+.balance {
+  margin-top: 1.25rem;
+  font: clamp(3.75rem, 2.5rem + 4vw, 6rem) / 1 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.balance small {
+  margin-left: 0.2em;
+  font: 1.125rem/1 "Atkinson Hyperlegible Next", sans-serif;
+  letter-spacing: 0;
+}
+
+.positions {
+  margin-block: 1rem 0.75rem;
+}
+
+.positions li {
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--line);
+}
+
+#account p:not(.balance) {
+  padding-top: 0.75rem;
+  color: var(--soft);
+}
+
+#round p {
+  margin-top: 1rem;
+  color: var(--soft);
+}
+
+.terms {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+}
+
+.terms button {
+  padding: 0 0 0.25rem;
+  border-bottom: 2px solid transparent;
+  color: var(--soft);
+}
+
+.terms [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: #fff;
+}
+
+.dial {
+  display: block;
+  width: min(100%, 24rem);
+  margin: 1.5rem auto 0;
+  overflow: visible;
+}
+
+.dial path,
+.dial line,
+.dial circle {
+  fill: none;
+  stroke: var(--line);
+}
+
+.dial text {
+  fill: var(--soft);
+  font-size: 13px;
+  text-anchor: middle;
+}
+
+.dial .rate {
+  fill: #fff;
+  font: 62px var(--display);
+  letter-spacing: -0.03em;
+}
+
+.dial .time {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.dial .lend {
+  stroke: #7ea2ff;
+  stroke-width: 7;
+}
+
+.dial .borrow {
+  stroke: #dfe6fb;
+  stroke-width: 7;
+}
+
+.dial .hand {
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+
+.dial .node {
+  fill: var(--gold);
+}
+
+.bids li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--line);
+}
+
+.bids li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.bids li::before {
+  width: 1rem;
+  height: 7px;
+  background: #7ea2ff;
+  content: "";
+}
+
+.bids .borrow::before {
+  background: #dfe6fb;
+}
+
+.bids b {
+  flex: 1;
+  font-weight: 400;
+}
+
+/* The signed email, and the contract's answer to it. */
+
+.proof {
+  background: rgb(6 13 36 / 0.94);
+}
+
+#hand-in .paper {
+  position: relative;
+  padding: 1.75rem 1.75rem 3.5rem;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  max-height: 27rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 0.875rem/1.65 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  word-break: break-all;
+  resize: none;
+  field-sizing: content;
+  mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
+}
+
+.seal {
+  position: absolute;
+  right: -2.75rem;
+  bottom: -4.25rem;
+  width: 12rem;
+  height: auto;
+  filter: drop-shadow(0 0.75rem 0.75rem rgb(0 2 14 / 0.5));
+}
+
+.broken .seal {
+  animation: crack 0.45s;
+}
+
+@keyframes crack {
+  20% {
+    rotate: -7deg;
+  }
+
+  45% {
+    rotate: 6deg;
+    scale: 1.06;
+  }
+
+  70% {
+    rotate: -3deg;
+  }
+}
+
+#tricks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1.75rem;
+}
+
+#tricks button {
+  padding: 0.5rem 1rem;
+  border: 1px solid rgb(170 192 255 / 0.5);
+}
+
+#tricks button:hover:enabled {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+#hand-in .link {
+  margin-left: 1.5rem;
+}
+
+#checks {
+  margin-bottom: 1.125rem;
+}
+
+#checks li {
+  display: flex;
+  gap: 0.875rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+#checks li::before {
+  width: 1rem;
+  color: var(--soft);
+  content: "–";
+}
+
+#checks .passed::before {
+  color: var(--gold);
+  content: "✓";
+}
+
+#checks .failed {
+  color: var(--alarm);
+  font-weight: 700;
+}
+
+#checks .failed::before {
+  color: inherit;
+  content: "✕";
+}
+
+/* A rubber stamp, so capitals and a slight tilt. */
+#verdict .stamp {
+  display: block;
+  padding: 0.0625rem 0.75rem;
+  border: 3px solid;
+  color: var(--gold);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  rotate: -4deg;
+}
+
+#verdict.bad .stamp {
+  color: var(--alarm);
+}
+
+/* The rest is for reading. */
+
+.reading {
+  row-gap: 5rem;
+  background: linear-gradient(rgb(6 13 36 / 0.94) calc(100% - 22rem), transparent);
+  padding-bottom: 22rem;
+}
+
+.reading h2 {
+  font-size: 2.125rem;
+}
+
+.reading h2 ~ * {
+  margin-top: 1rem;
+  color: #dbe3fb;
+}
+
+.reading ol,
+.reading ul {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.reading ol {
+  list-style: decimal;
+}
+
+.reading li + li {
+  margin-top: 0.625rem;
+}
+
+/* Back on the floor of the vault. */
+
+footer {
+  position: relative;
+  display: grid;
+  height: 190vh;
+  justify-items: center;
+  text-align: center;
+}
+
+/* In the middle of the eye, once the page can't go further down. */
+footer div {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  height: 100vh;
+  height: 100svh;
+  place-content: center;
+  justify-items: center;
+}
+
+.wordmark {
+  font: clamp(7rem, 24vmin, 15rem) / 0.8 var(--display);
+  letter-spacing: -0.04em;
+}
+
+footer .button {
+  margin-top: 2.75rem;
+}
+
+footer section {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  padding: 5rem var(--edge) 2.25rem;
+  background: linear-gradient(transparent, rgb(6 13 36 / 0.9) 45%);
+}
+
+footer h2 {
+  font: 600 1.0625rem/1.4 "Atkinson Hyperlegible Next", sans-serif;
+  letter-spacing: 0;
+}
+
+footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem 1.75rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 62rem) {
+  main,
+  .proof,
+  .reading {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 5rem;
+  }
+
+  .reading {
+    padding-bottom: 20rem;
+  }
+
+  .seal {
+    right: -0.25rem;
+  }
+
+  .ledger::before,
+  .ledger::after,
+  .proof > div:last-child::before,
+  .proof > div:last-child::after {
+    content: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  nav {
+    gap: 1.125rem;
+  }
+
+  nav a[href="#how"],
+  nav .button {
+    display: none;
+  }
+
+  .opening > p {
+    max-width: 21rem;
+    font-size: 1.0625rem;
+  }
+
+  #compose {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  #compose > :not(div) {
+    padding: 0.75rem 1.125rem;
+  }
+
+  .postage {
+    display: none;
+  }
+
+  #compose output {
+    font-size: 0.9375rem;
+  }
+
+  #compose label[for="subject"] {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+    border: 0;
+  }
+
+  #compose input {
+    grid-column: 1 / -1;
+    padding-top: 0.125rem;
+  }
+
+  #compose button {
+    grid-column: 1 / -1;
+    margin: 0.5rem 1.125rem 1.125rem;
+  }
+
+  details[open] {
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+
+  .stamped[open] {
+    padding-right: 7.25rem;
+  }
+
+  [open] > summary h4 {
+    font-size: 1.5rem;
+  }
+
+  .postmark {
+    top: 1.25rem;
+    right: 1rem;
+    width: 5.5rem;
+  }
+
+  #hand-in .paper {
+    padding: 1.25rem 1.125rem 5.5rem;
+  }
+
+  /* Phones zoom in on smaller text when you tap it. */
+  textarea {
+    font-size: 1rem;
+  }
+
+  .seal {
+    bottom: -3.5rem;
+    width: 9rem;
+  }
+
+  #tricks {
+    padding-top: 2.5rem;
+  }
+
+  #hand-in .link {
+    display: block;
+    margin: 1rem 0 0;
+  }
+
+  #verdict .stamp {
+    font-size: 1.0625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

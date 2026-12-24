@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Keypair } from "@stellar/stellar-sdk";
+import { Provider } from "../server/provider.ts";
+import { Relay } from "../server/relay.ts";
+import type { Rounds } from "../server/rounds.ts";
+import { Refused, type Stellar } from "../server/stellar.ts";
+import { Store } from "../server/store.ts";
+
+const provider = Provider.generate("mail.test");
+const contracts = { mail: "mail", auction: "auction", faucet: "faucet", usd: "usd", fund: "fund" };
+const [ADA, TUNDE] = [Keypair.random().publicKey(), Keypair.random().publicKey()];
+
+/** A relay whose contracts answer as told. Records the calls it makes. */
+function relay(answers: Record<string, unknown>) {
+  const calls: string[] = [];
+  const answer = (name: string) => {
+    const value = answers[name];
+    if (typeof value === "number") throw refused(value);
+    return value;
+  };
+  const stellar = {
+    exists: async () => true,
+    read: async (_: string, name: string) => answer(name),
+    call: async (_: string, name: string) => {
+      calls.push(name);
+      return { hash: "abc", result: answer(name) };
+    },
+  };
+  const rounds = { closesIn: () => 60, refresh: async () => {}, positions: () => [] };
+  const subject = new Relay(
+    stellar as unknown as Stellar,
+    { contracts } as any,
+    async () => provider.key,
+    new Store(),
+    rounds as unknown as Rounds,
+  );
+  return {
+    calls,
+    handle: (raw: Buffer) => subject.handle(raw),
+    refusalOf: (raw: Buffer) => subject.refusalOf(raw),
+  };
+}
+
+function refused(code: number) {
+  const topics = [{ type: "scvError", error: { type: "sceContract", contractCode: code } }];
+  return new Refused({ error: "", events: [{ event: { body: { v0: { topics } } } }] } as any);
+}
+
+const order = (...action: unknown[]) => ({ name: Buffer.alloc(32), account: ADA, action });
+const write = (subject: string) => provider.write("ada@mail.test", "pay@post.test", subject);
+
+test("doesn't answer mail that may not be from who it says", async () => {
+  const { handle, calls } = relay({ read: order("Balance"), balance: 0n });
+  const genuine = write("Balance").toString();
+  assert.equal((await handle(Buffer.from(genuine))).length, 1);
+  assert.deepEqual(await handle(Buffer.from(genuine.replace("Balance", "Cancel"))), []);
+  assert.deepEqual(await handle(Buffer.from("From: ada@mail.test\r\n\r\n")), []);
+  const forged = Provider.generate("mail.test").write("ada@mail.test", "pay@post.test", "Balance");
+  assert.deepEqual(await handle(forged), []);
+  assert.deepEqual(calls, []);
+});
+
+test("doesn't answer automatic mail", async () => {
+  const { handle } = relay({ read: order("Balance"), balance: 0n });
+  for (const header of ["Auto-Submitted: auto-replied", "Precedence: bulk", "List-Id: <x>"]) {
+    assert.deepEqual(await handle(Buffer.from(`${header}\r\n${write("Balance")}`)), []);
+  }
+  const typed = Buffer.from(`Auto-Submitted: no\r\n${write("Balance")}`);
+  assert.equal((await handle(typed)).length, 1);
+});
+
+test("asks the sender, and nobody else, to confirm a first payment", async () => {
+  const { handle, calls } = relay({
+    read: order("Send", TUNDE, 50_000_000n),
+    balance: 100_000_000n,
+    transfer: 123,
+    has_paid: false,
+  });
+  const messages = await handle(write("Send 5 USDC to tunde@mail.test"));
+  assert.deepEqual(calls, ["transfer", "hold"]);
+  assert.deepEqual(messages.map(({ to }) => to), ["ada@mail.test"]);
+  assert.match(messages[0].actions[0].subject, /^Confirm [0-9a-z]{16}$/);
+});
+
+test("tells both sides about a payment", async () => {
+  const { handle } = relay({ read: order("Send", TUNDE, 50_000_000n), balance: 100_000_000n });
+  const messages = await handle(write("Send 5 USDC to tunde@mail.test"));
+  assert.deepEqual(
+    messages.map(({ to, subject }) => [to, subject]),
+    [
+      ["ada@mail.test", "Sent 5.00 USDC to tunde@mail.test"],
+      ["tunde@mail.test", "ada@mail.test sent you 5.00 USDC"],
+    ],
+  );
+});
+
+test("doesn't bother Stellar with a payment that can't work", async () => {
+  const { handle, calls } = relay({ read: order("Send", TUNDE, 50_000_000n), balance: 1n });
+  const [answer] = await handle(write("Send 5 USDC to tunde@mail.test"));
+  assert.match(answer.subject, /^You only have/);
+  assert.deepEqual(calls, []);
+});
+
+test("explains a refusal, but stays quiet about an email it saw before", async () => {
+  const [answer] = await relay({ read: 120 }).handle(write("Hello"));
+  assert.equal(answer.subject, "I couldn't read that");
+  assert.deepEqual(await relay({ read: 111 }).handle(write("Balance")), []);
+});
+
+test("passes on what the contract says about an email", async () => {
+  assert.equal(await relay({ read: 111 }).refusalOf(write("Balance")), 111);
+  assert.equal(await relay({ read: order("Balance") }).refusalOf(write("Balance")), null);
+  // Not something the contract could look at.
+  const { refusalOf } = relay({ read: order("Balance") });
+  assert.equal(await refusalOf(Buffer.from("From: ada@mail.test\r\n\r\n")), 0);
+  const cut = write("Balance").toString().replace(/b=\S+/, "b=AAAA");
+  assert.equal(await refusalOf(Buffer.from(cut)), 0);
+});
