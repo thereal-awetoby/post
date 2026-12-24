@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Post: your inbox</title>
-    <meta name="theme-color" content="#000000" />
+    <title>Post: your account</title>
+    <meta name="theme-color" content="#eff1f5" />
     <link rel="icon" href="/icon.svg" />
     <link rel="preload" href="/font/sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/base.css" />
@@ -19,6 +19,42 @@
     <script type="module" src="/app.js"></script>
   </head>
   <body data-open="mailbox">
+    <svg hidden>
+      <symbol id="i-mail" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="4" />
+        <path d="m4 8.6 6.4 4.3a3 3 0 0 0 3.2 0L20 8.6" />
+      </symbol>
+      <symbol id="i-lend" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <circle cx="7.5" cy="7.5" r="2.6" />
+        <circle cx="16.5" cy="16.5" r="2.6" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12Z" />
+        <circle cx="12" cy="12" r="2.8" />
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <circle cx="8" cy="15.5" r="4.3" />
+        <path d="m11.1 12.4 8.4-8.4M15.6 7.9l2.8 2.8" />
+      </symbol>
+      <symbol id="i-sync" viewBox="0 0 24 24">
+        <path d="M19.6 10.4A8 8 0 0 0 5.4 7.6L4 9.4M4 4.9v4.5h4.5M4.4 13.6a8 8 0 0 0 14.2 2.8l1.4-1.8M20 19.1v-4.5h-4.5" />
+      </symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M8.6 7H17v8.4" /></symbol>
+      <symbol id="i-in" viewBox="0 0 24 24"><path d="M17 7 7 17M15.4 17H7V8.6" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.4" />
+        <path d="M12 7.4V12l3 2" />
+      </symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="3.4" />
+        <path d="M6 15a2.6 2.6 0 0 1-2-2.5v-6A2.5 2.5 0 0 1 6.5 4h6A2.6 2.6 0 0 1 15 6" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.4 4.4L19 7.4" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" /></symbol>
+    </svg>
+
     <header>
       <a class="brand" href="/">
         <svg viewBox="0 0 30 20" aria-hidden="true">
@@ -27,74 +63,63 @@
         Post
       </a>
       <nav id="tabs" aria-label="Views">
-        <a href="#mailbox">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4.5h16v11H2zM2 5l8 6.2L18 5" /></svg>
-          Mailbox
-        </a>
-        <a href="#lending">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 16.5V9a6.5 6.5 0 0 1 13 0v7.5M1.5 16.5h17M10 9.5 13 6.8" /></svg>
-          Lending
-        </a>
-        <a href="#stellar">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a7.5 7.5 0 1 1-.01 0M10 6a4 4 0 1 1-.01 0" /></svg>
-          On Stellar
-        </a>
-        <a href="#exit">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6.5a3.5 3.5 0 1 1-.01 0M9.5 10h9v3.5M15 10v2.5" /></svg>
-          Without us
-        </a>
+        <a href="#mailbox"><svg class="icon"><use href="#i-mail" /></svg><span>Mailbox</span></a>
+        <a href="#lending"><svg class="icon"><use href="#i-lend" /></svg><span>Lending</span></a>
+        <a href="#stellar"><svg class="icon"><use href="#i-eye" /></svg><span>On Stellar</span></a>
+        <a href="#exit"><svg class="icon"><use href="#i-key" /></svg><span>Without us</span></a>
       </nav>
-      <a class="code" href="https://github.com/thereal-awetoby/post">Code</a>
+      <a id="explorer" class="chip" title="See it on Stellar">Stellar testnet</a>
     </header>
 
     <aside id="account" aria-labelledby="account-title">
-      <div id="holder" class="gilded">
+      <div id="holder">
         <picture>
-          <source media="(max-width: 62rem)" srcset="/art/hero.webp" />
-          <img src="/art/account.webp" alt="" fetchpriority="high" />
+          <source media="(max-width: 72rem)" srcset="/art/card.webp" />
+          <img class="scene" src="/art/card-tall.webp" alt="" fetchpriority="high" />
         </picture>
         <div id="star" aria-hidden="true"></div>
-        <h2 id="account-title">Your account</h2>
-        <p id="amount"><span>0.00</span> <small>USDC</small></p>
         <ol id="climb" aria-hidden="true"></ol>
-      </div>
-      <div id="plate">
+        <h2 id="account-title">Your account</h2>
+        <p id="amount">
+          <span>0.00</span><img src="/art/usdc.svg" width="32" height="32" alt="USDC" />
+        </p>
         <p id="standing"></p>
-        <ul id="positions"></ul>
-        <a id="explorer" hidden>See it on Stellar</a>
+        <ul id="actions" aria-label="Write an email"></ul>
       </div>
     </aside>
 
     <main>
       <section data-view="mailbox" aria-label="Mailbox">
-        <form id="compose">
-          <p>To <output id="to"></output></p>
-          <p>From <output id="from"></output></p>
-          <input
+        <form id="compose" class="card">
+          <label for="subject">To <output id="to"></output></label>
+          <textarea
             id="subject"
             aria-label="Subject"
+            rows="1"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
+            enterkeyhint="send"
             maxlength="200"
-            placeholder="Balance, Send, Lend or Cancel"
+            placeholder="Balance, Send or Lend"
             required
-          />
-          <button id="send" class="button">Send</button>
-          <p id="steps-title">Try these</p>
-          <ol id="steps" aria-labelledby="steps-title"></ol>
+          ></textarea>
+          <button id="send" class="button" aria-label="Send">
+            <span>Send</span><svg class="icon"><use href="#i-up" /></svg>
+          </button>
           <p id="problem" role="alert" hidden></p>
         </form>
-        <div id="inbox">
+        <div id="inbox" class="card">
           <h2>Inbox</h2>
           <ol id="letters"></ol>
+          <p id="none">No letters yet. Send your first email to open your account.</p>
           <p id="real-email"></p>
         </div>
-        <article id="page" aria-live="polite">
-          <h3>Press Send to open your account</h3>
+        <article id="page" class="card" aria-live="polite">
+          <h3>Send your first email</h3>
           <p>
-            The subject line is the instruction. Your email goes to Stellar for real, so the answer
-            takes up to ten seconds.
+            The subject line is the instruction. It goes to Stellar for real, so the answer takes up
+            to ten seconds.
           </p>
           <img src="/art/step-send.webp" alt="" />
         </article>
@@ -110,66 +135,70 @@
           </div>
           <div id="round"></div>
         </div>
-        <form id="offer">
-          <h2 id="lending-title">Lend dollars</h2>
-          <p class="sentence">
-            Lend
-            <input
-              name="amount"
-              aria-label="Amount in USDC"
-              value="100"
-              size="4"
-              inputmode="decimal"
-              pattern="[0-9]+(\.[0-9]{1,2})?"
-              autocomplete="off"
-              required
-            />
-            USDC for
-            <select name="days" aria-label="Days">
-              <option>30</option>
-              <option>90</option>
-            </select>
-            days at
-            <input
-              name="rate"
-              aria-label="Lowest rate in percent"
-              value="3"
-              size="3"
-              inputmode="decimal"
-              pattern="[0-9]+(\.[0-9]{1,2})?"
-              autocomplete="off"
-              required
-            />%
-          </p>
-          <p>
-            That is the lowest rate you accept. You get the rate of the round, which is the same for
-            everyone in it, or your dollars back.
-          </p>
-          <button class="button">Send this email</button>
-          <dl>
-            <dt>Subject</dt>
-            <dd id="offer-subject"></dd>
-          </dl>
-          <p id="offer-answer" role="status"></p>
-        </form>
+        <div class="side">
+          <form id="offer" class="card">
+            <h2 id="lending-title">Lend dollars</h2>
+            <p class="sentence">
+              Lend
+              <input
+                name="amount"
+                aria-label="Amount in USDC"
+                value="100"
+                size="4"
+                inputmode="decimal"
+                pattern="[0-9]+(\.[0-9]{1,2})?"
+                autocomplete="off"
+                required
+              />
+              USDC for
+              <select name="days" aria-label="Days">
+                <option>30</option>
+                <option>90</option>
+              </select>
+              days at
+              <input
+                name="rate"
+                aria-label="Lowest rate in percent"
+                value="3"
+                size="3"
+                inputmode="decimal"
+                pattern="[0-9]+(\.[0-9]{1,2})?"
+                autocomplete="off"
+                required
+              />%
+            </p>
+            <p>
+              That is the lowest rate you accept. You get the rate of the round, or your dollars
+              back.
+            </p>
+            <button class="button">Send this email</button>
+            <p id="offer-answer" role="status"></p>
+          </form>
+          <div class="card">
+            <h2>In this round</h2>
+            <ul id="offers"></ul>
+          </div>
+        </div>
       </section>
 
       <section data-view="stellar" aria-labelledby="stellar-title" hidden>
-        <h2 id="stellar-title">What Stellar saw of your email</h2>
-        <div class="sides">
-          <div>
+        <h2 id="stellar-title">What Stellar saw</h2>
+        <div id="flip" class="segments" role="group" aria-label="Which side to show">
+          <button type="button" data-side="email" aria-pressed="true">Your email</button>
+          <button type="button" data-side="stellar" aria-pressed="false">On Stellar</button>
+        </div>
+        <div id="pair" class="pair" data-side="email">
+          <div class="mailcard">
             <h3>Your email</h3>
-            <pre id="original" tabindex="0"></pre>
+            <dl id="original"></dl>
           </div>
-          <div>
-            <h3>What went on Stellar</h3>
-            <div id="letter">
-              <dl id="sealed" aria-live="polite"></dl>
-              <img id="seal" src="/art/seal.webp" width="560" height="560" alt="" />
-            </div>
+          <div class="mailcard sealed" id="letter">
+            <h3>On Stellar</h3>
+            <dl id="sealed" aria-live="polite"></dl>
+            <img id="seal" src="/art/seal.webp" width="560" height="560" alt="" />
           </div>
         </div>
-        <div class="cheat">
+        <div id="cheat" class="card">
           <div>
             <h3>Try to cheat</h3>
             <p id="bait"></p>
@@ -183,51 +212,61 @@
       </section>
 
       <section data-view="exit" aria-labelledby="exit-title" hidden>
-        <div>
+        <div id="gone" class="card">
+          <img src="/art/pass.webp" alt="" loading="lazy" />
           <h2 id="exit-title">Your money without us</h2>
           <p>
-            Your account is a contract on Stellar, and your emails are the only key to it. Our server
+            Your account is a contract on Stellar, and your emails are its only key. Our server just
             carries them there. If it's ever gone, you can do that yourself.
           </p>
+        </div>
+        <div class="card">
           <h3>Your account's code</h3>
           <div class="copied">
-            <code id="code">Your first email opens your account. Its code shows up here.</code>
-            <button type="button" id="copy-code" class="button" hidden>Copy</button>
+            <code id="code">Open your account to get it</code>
+            <button type="button" id="copy-code" aria-label="Copy the code" hidden>
+              <svg class="icon"><use href="#i-copy" /></svg>
+            </button>
           </div>
-          <p>
-            It says which account belongs to your address, and it can't move money. It's also in the
-            answer to every email that says Balance.
-          </p>
+          <p>It names your account and can't move money. Every balance email has it too.</p>
           <h3>How to use it</h3>
-          <ol>
-            <li>
-              Write the email as always, to <b id="pay-to"></b>, with a Bcc to another mailbox of
-              yours.
-            </li>
-            <li>
-              Download the original from that mailbox, as letter.eml. It carries the signature of
-              your mail provider.
-            </li>
+          <ol class="steps">
+            <li>Email <b id="pay-to"></b> as always, with a Bcc to another mailbox of yours.</li>
+            <li>Download that copy as letter.eml. It carries your provider's signature.</li>
             <li>
               Get <a href="https://github.com/thereal-awetoby/post">our code</a> and run this in it:
             </li>
           </ol>
           <div class="copied">
-            <code id="command">npm run leave -- &lt;your account's code&gt; letter.eml</code>
-            <button type="button" id="copy-command" class="button" hidden>Copy</button>
+            <code id="command">npm run leave</code>
+            <button type="button" id="copy-command" aria-label="Copy the command" hidden>
+              <svg class="icon"><use href="#i-copy" /></svg>
+            </button>
           </div>
-          <h3>What works without us</h3>
-          <p>
-            Lending, taking back an offer, and up to 50 USDC a day to a Stellar address you have paid
-            before. Other payments need a confirm code. Our server gives those, and once it has been
-            silent for 30 days, anyone can.
-          </p>
-          <p>
-            This address is for practice and has no other mailbox, so the steps are for your own
-            email.
-          </p>
         </div>
-        <img src="/art/pass.webp" alt="" loading="lazy" />
+        <div class="card">
+          <h3>What works without us</h3>
+          <ul class="works">
+            <li>
+              <svg class="icon"><use href="#i-check" /></svg>
+              <p>
+                <b>Right away</b> Lending, taking back an offer, and up to 50 USDC a day to a Stellar
+                address you have paid before.
+              </p>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-clock" /></svg>
+              <p>
+                <b>After 30 days</b> Payments to a new Stellar address, and larger ones. They need a
+                confirm code, and by then anyone can make one.
+              </p>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-close" /></svg>
+              <p><b>Not at all</b> Paying an email address. Only our server knows whose is whose.</p>
+            </li>
+          </ul>
+        </div>
       </section>
     </main>
   </body>

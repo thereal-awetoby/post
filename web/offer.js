@@ -12,10 +12,7 @@ export function setUpOffer(send) {
     const { amount, days, rate } = Object.fromEntries(new FormData(form));
     return `Lend ${amount} USDC for ${days} days at ${rate}%`;
   };
-  const show = () => {
-    $("offer-subject").textContent = subject();
-    chooseTerm(Number(form.elements.days.value));
-  };
+  const show = () => chooseTerm(Number(form.elements.days.value));
   const say = (words) => ($("offer-answer").textContent = words);
 
   show();
@@ -26,6 +23,6 @@ export function setUpOffer(send) {
     const { error, answer } = await send(subject(), event.submitter, (step) => {
       if (WORDS[step]) say(WORDS[step]);
     });
-    say(error ?? [answer.subject, ...answer.text.slice(0, 1)].join(". "));
+    say(error ?? answer.subject);
   });
 }
