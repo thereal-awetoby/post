@@ -8,18 +8,39 @@
       name="description"
       content="A dollar savings account that lives in your inbox. The subject line is the instruction, and a contract on Stellar checks your mail provider's signature."
     />
-    <meta name="theme-color" content="#0b2f86" />
+    <meta property="og:title" content="Post: save dollars by email" />
+    <meta property="og:description" content="The subject line is the instruction, and a contract on Stellar checks your mail provider's signature." />
+    <meta property="og:image" content="https://post.asgaya.org/art/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#111c4b" />
     <link rel="icon" href="/icon.svg" />
     <link rel="preload" href="/font/sans.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/app.js"></script>
+    <link rel="preload" href="/art/sky-night-small.webp" as="image" fetchpriority="high" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/landing.css" />
+    <link rel="modulepreload" href="/api.js" />
+    <link rel="modulepreload" href="/dom.js" />
+    <link rel="modulepreload" href="/examples.js" />
+    <link rel="modulepreload" href="/flight.js" />
+    <link rel="modulepreload" href="/painting.js" />
+    <link rel="modulepreload" href="/round.js" />
+    <link rel="modulepreload" href="/shaders.js" />
+    <link rel="modulepreload" href="/stage.js" />
+    <link rel="preload" href="/art/sky-day-small.webp" as="image" />
+    <link rel="preload" href="/art/mercury-star-small.webp" as="image" />
+    <link rel="preload" href="/art/mercury-day-small.webp" as="image" />
+    <link rel="preload" href="/art/back-star-small.webp" as="image" />
+    <link rel="preload" href="/art/back-day-small.webp" as="image" />
+    <link rel="preload" href="/art/front-star-small.webp" as="image" />
+    <link rel="preload" href="/art/front-day-small.webp" as="image" />
+    <link rel="preload" href="/art/letter-small.webp" as="image" />
+    <script type="module" src="/landing.js"></script>
   </head>
   <body>
     <section id="stage">
-      <span id="desk-top"></span>
       <div id="wall">
         <canvas id="painting" aria-hidden="true"></canvas>
-        <div id="gilt" aria-hidden="true"></div>
+        <div id="gilt" aria-hidden="true"><div id="night"></div></div>
 
         <header>
           <a class="brand" href="/">
@@ -34,7 +55,7 @@
             <a href="#lending">Lending</a>
             <a href="https://github.com/thereal-awetoby/post">Code</a>
           </nav>
-          <a class="button" href="#desk-top">Write an email</a>
+          <a class="button" href="/app">Open the app</a>
         </header>
 
         <div id="opening">
@@ -44,59 +65,44 @@
             instruction, and a contract on Stellar checks your mail provider's signature before any
             money moves.
           </p>
-          <a class="button" href="#desk-top">Write your first email</a>
+          <a class="button" href="/app">Open the app</a>
+          <p id="write">Or write to <a></a> with the subject Balance.</p>
         </div>
 
         <div id="hang">
-          <main id="desk" class="gilded">
-            <div class="paper">
-              <form id="compose">
-                <label for="from">From</label>
-                <output id="from"></output>
-                <label for="to">To</label>
-                <output id="to"></output>
-                <label for="subject">Subject</label>
-                <input
-                  id="subject"
-                  name="subject"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  spellcheck="false"
-                  maxlength="200"
-                  placeholder="Balance, Send, Lend or Cancel"
-                  required
-                />
-                <button class="button">Send</button>
-              </form>
-              <p class="hint" id="steps-title">
-                Test dollars, and an address made for you. Try these three:
-              </p>
-              <ol id="steps" aria-labelledby="steps-title"></ol>
-
-              <h2 id="inbox-title">Inbox</h2>
-              <p id="problem" role="alert" hidden></p>
-              <ol id="letters" aria-labelledby="inbox-title" aria-live="polite"></ol>
-              <p id="empty">
-                Press Send to open your account. The answer takes about five seconds, because it
-                really goes to Stellar.
-              </p>
-            </div>
-          </main>
-
-          <section id="account" aria-labelledby="account-title">
-            <div id="holder">
-              <div id="balance">
-                <h2 id="account-title">Your account</h2>
-                <p id="amount"><span>0.00</span> <small>USDC</small></p>
-              </div>
-              <ol id="climb" aria-hidden="true"></ol>
-            </div>
-            <div id="plate">
-              <p id="standing"></p>
-              <ul id="positions"></ul>
-              <a id="explorer" hidden>See it on Stellar</a>
-            </div>
+          <section id="lines" aria-labelledby="lines-title">
+            <h2 id="lines-title">The subject line is the&nbsp;instruction</h2>
+            <ol id="examples">
+              <li class="on">
+                <button type="button">Balance</button>
+                <p>
+                  <span>Your first email opens your account. After that, it tells you what you
+                  have.</span>
+                </p>
+              </li>
+              <li>
+                <button type="button">Send 25 USDC to tunde@gmail.com</button>
+                <p>
+                  <span>Tunde's address has an account too, even if he has never heard of us. He gets
+                  an email that says so.</span>
+                </p>
+              </li>
+              <li>
+                <button type="button">Lend 150 USDC for 30 days at 3%</button>
+                <p>
+                  <span>Your dollars join the next auction. They earn its rate, which is at least
+                  yours, or come back to you.</span>
+                </p>
+              </li>
+              <li>
+                <button type="button">Cancel</button>
+                <p><span>Takes back what you have on offer.</span></p>
+              </li>
+            </ol>
+            <a class="button" href="/app">Try it in the app</a>
+            <p class="note">You get an address for practice and 200 test dollars.</p>
           </section>
+          <div id="holder"><ol id="climb" aria-hidden="true"></ol></div>
         </div>
       </div>
     </section>
@@ -122,26 +128,46 @@
       <div class="sides">
         <div>
           <h3>Your email</h3>
-          <pre id="original" tabindex="0"></pre>
+          <pre id="original" tabindex="0">From: guest-vmkstpl6aq3x@practice.test
+To: pay@post.asgaya.org
+Subject: Send 3 USDC to tunde@practice.test
+Message-ID: &lt;e86cb37a36ff0a35e6b2@practice.test>
+Date: Thu, 24 Dec 2026 14:21:41 +0000
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+ d=practice.test; s=practice; t=1798122101;
+ h=from:to:subject:message-id:date;
+ bh=gf6btywHIYYaDQVThNsuF/2aGUjPf45Ynk1FfLPzUMo=;
+ b=vsbKgC7Xu4EUUB/Y7+9O6gatu6vxu5jEp6xhoGfh/JFl9X9jiZxkTkko1opDq6pePVzEDccEt4ENhnD2KI4MBSWW3/L7XoDAOFd+pRBJzwIbc8eVPVcSaTskVV2JKsbiDLUOHHmzt+eR1hkp1TarJG9Azq/PXo/60OrTpTtaWAH25EAbDfrxeqX60oYgAeobnENvzPwkazTOz/3GEmjfFLTEWciRPfVOY0wxSpAsg90Dw2a6mNbwugiTuCatspS1YSxUPTtR9u2gN+GHJ3xeXCnOMBJl2eI65tZkixebweg+KVXwl4//SCGuHr4AZTeOdoZHksBPNLLuDbYA3qwOyA==</pre>
         </div>
         <div>
           <h3>What goes on Stellar</h3>
           <div id="letter">
-            <dl id="sealed" aria-live="polite"></dl>
+            <dl id="sealed">
+              <dt>From</dt>
+              <dd><span class="address"><span class="bar" role="img" aria-label="someone"></span>@practice.test</span></dd>
+              <dt>Their account</dt>
+              <dd>131d7d977e…e3e7845d</dd>
+              <dt>Asks to</dt>
+              <dd>Send 3.00 USDC to <span class="address"><span class="bar" role="img" aria-label="someone"></span>@practice.test</span></dd>
+              <dt>Into account</dt>
+              <dd>1027b0d91d…9c3b35ed</dd>
+              <dt>Written</dt>
+              <dd>24 Dec 2026, 14:21 UTC</dd>
+              <dt>Number</dt>
+              <dd>180d6b63aa…a80a25eb</dd>
+              <dt>Mail key</dt>
+              <dd>c37d45014a…440ba40d</dd>
+              <dt>Proof</dt>
+              <dd class="long">9,152 bytes
+…729da2ba7e42f337fceb4e062cdea3cb30d7d1780f3369a711b3e980b23bb219837933fb87e923f03a7090fc04a47c2304d5ff226f99ad8a7c8c764899328695e65fb4b6593ac684236e3e920d35f3e58173940c52044c6df239720f77dd79a6ac61acf6c32dfc1197c9d94523040622b12c1b51d1c4704a162ff3b73a77426c12979eafc2b330444c82b0f40afadd6e9ea421ecf03340f8fb51f616f423b3a4f33ebbb75decb3593b3ef6d226d62b2d6e1</dd>
+            </dl>
             <img id="seal" src="/art/seal.webp" width="560" height="560" alt="" />
           </div>
         </div>
       </div>
-      <div class="cheat">
-        <div>
-          <h3>Try to cheat</h3>
-          <p id="bait"></p>
-          <ul id="tricks" aria-label="Ways to cheat"></ul>
-        </div>
-        <div>
-          <h3>What the contract checks <span id="verdict" role="status"></span></h3>
-          <ol id="checks" aria-live="polite"></ol>
-        </div>
+      <div class="more">
+        <a class="button" href="/app#stellar">Try to cheat with one</a>
+        <a href="https://stellar.expert/explorer/testnet/tx/cc6dc4829a40abd9920ede6d44ae30dc6a940f7d3a3b3f23c240d6727625336e">See this one on Stellar</a>
       </div>
     </section>
 
@@ -180,7 +206,7 @@
       </ol>
     </section>
 
-    <section id="lending" aria-labelledby="lending-title">
+    <section id="lending" class="lending" aria-labelledby="lending-title">
       <div class="hall" aria-hidden="true">
         <img class="sky" src="/art/sky-day.webp" alt="" width="2400" height="1350" loading="lazy" />
         <img
@@ -203,6 +229,7 @@
       </div>
       <h2 id="lending-title">One rate for everyone</h2>
       <div id="round"></div>
+      <a class="button" href="/app#lending">Lend in the app</a>
     </section>
 
     <section id="facts">
@@ -238,8 +265,8 @@
         </ul>
         <p>
           Our server reads the headers of your emails and knows whose account is whose. It can lose
-          or delay an email, but it can't change one or move your money. If it goes silent for 30
-          days, the contract lets anyone do its job.
+          or delay an email, but it can't change one or move your money. If it's ever gone, you can
+          <a href="/app#exit">bring your emails to Stellar yourself</a>.
         </p>
       </div>
       <div>
@@ -252,13 +279,12 @@
             <span id="month"></span> minutes.
           </li>
           <li>Amounts aren't hidden, and neither is which account pays which.</li>
-          <li id="real-email"></li>
         </ul>
       </div>
     </section>
 
     <footer>
-      <a class="button" href="#desk-top">Write an email</a>
+      <a class="button" href="/app">Open the app</a>
       <section aria-labelledby="contracts-title">
         <h2 id="contracts-title">Contracts on Stellar's test network</h2>
         <ul id="contracts"></ul>

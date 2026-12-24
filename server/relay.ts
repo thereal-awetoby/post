@@ -80,7 +80,7 @@ export class Relay {
     const key = xdr.ScVal.scvVec([symbol("Balance"), address(account)]);
     const [entry]: ({ amount: bigint } | null)[] = await this.#stellar.stored(usd, [key]);
     const positions = this.#rounds.positions(account);
-    return entry && { account, balance: entry.amount, positions };
+    return entry && { account, balance: entry.amount, positions, code: this.#reader.codeOf(email) };
   }
 
   /** Shows the mail contract that we are still here. */
@@ -122,13 +122,14 @@ export class Relay {
   async #carryOut(letter: Letter, from: string, subject: string): Promise<say.Message[]> {
     const { name, account, action } = letter.order;
     if (action[0] === "Balance") {
+      const code = this.#reader.codeOf(from);
       if (await this.#stellar.exists(account)) {
         await this.#rounds.refresh();
         const positions = this.#rounds.positions(account);
-        return [{ to: from, ...say.balance(await this.#balance(account), positions) }];
+        return [{ to: from, ...say.balance(await this.#balance(account), positions, code) }];
       }
       const { hash } = await this.#call("faucet", "open", [bytes(name)]);
-      return [{ to: from, ...say.opened(await this.#balance(account), hash) }];
+      return [{ to: from, ...say.opened(await this.#balance(account), hash, code) }];
     }
 
     if (action[0] === "Cancel") {

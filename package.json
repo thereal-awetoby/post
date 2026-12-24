@@ -9,6 +9,7 @@
     "demo": "node demo/run.ts",
     "start": "node --liftoff-only --env-file=.env server/main.ts",
     "deploy": "node server/setup.ts",
+    "leave": "node server/leave.ts",
     "test": "node --test --test-force-exit \"test/*.test.ts\"",
     "check": "tsc"
   },

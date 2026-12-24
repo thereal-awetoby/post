@@ -2,6 +2,9 @@
 
 A dollar savings account that lives in your email inbox, on Stellar.
 
+**Live at [post.asgaya.org](https://post.asgaya.org)**, or write to pay@post.asgaya.org from your Gmail
+with the subject `Balance`.
+
 ![Mercury on a column holds up a sealed letter, and a crowd looks up at it](web/art/hero.webp)
 
 You send an email, and the subject line is the instruction:
@@ -13,8 +16,8 @@ Lend 150 USDC for 30 days at 3%
 
 Gmail signs every email it sends out, and that signature is what approves the payment. Post turns
 the email into a zero-knowledge proof of what it asks for. Your account is a Stellar smart account
-that takes this proof as its signature, and approves exactly that call and nothing else. There is no
-app, wallet or seed phrase, and no email address on the ledger.
+that takes this proof as its signature, and approves exactly that call and nothing else. There is
+nothing to install, no wallet or seed phrase, and no email address on the ledger.
 
 Idle dollars earn interest in an auction. Lenders name the lowest rate they accept and borrowers the
 highest they would pay. When a round closes, everyone in it gets the same rate, and that rate is
@@ -24,7 +27,10 @@ It runs on Stellar's test network.
 
 ## Try it
 
-You need Node 22.18 or later, and nothing else.
+[The app](https://post.asgaya.org/app) gives you an address for practice and 200 test dollars. Real
+email works the same way: write to pay@post.asgaya.org.
+
+To run it yourself, you need Node 22.18 or later, and nothing else.
 
 ```
 npm install
@@ -32,8 +38,9 @@ npm run demo
 ```
 
 This puts a fresh copy of the contracts on testnet, makes up a mail provider with two users, and
-plays the whole story: opening an account, paying someone, six attacks, and a loan from offer to
-interest. It takes about three minutes and prints a link to every transaction.
+plays the whole story: opening an account, paying someone, six attacks, a loan from offer to
+interest, and a payment that needs no server of ours. It takes about four minutes and prints a link
+to every transaction.
 
 The proofs are made by [Barretenberg](https://github.com/AztecProtocol/aztec-packages), which the
 first run downloads (10 MB, checked against a known hash). It runs on Linux with glibc 2.34 or later
@@ -47,9 +54,9 @@ npm run deploy -- pay@post.test
 npm start
 ```
 
-Open http://localhost:3000. A letter shows how far each email has come: signed, sealed, checked, on
-the ledger. After your first payment, the page shows the email next to what went on the ledger, and
-lets you cheat: add a zero, change the sender, or use it twice. The answers come from the contract.
+Open http://localhost:3000/app. A letter shows how far each email has come: signed, sealed, checked,
+on the ledger. "On Stellar" shows an email next to what went on the ledger, and lets you cheat: add a
+zero, change the sender, or use it twice. The answers come from the contract.
 
 ## Who it's for
 
@@ -91,6 +98,22 @@ without selling. The first institutional loan of this kind on Stellar was
 The relay has one special right: it chooses the codes for confirm emails. If it doesn't check in for
 30 days, everyone can do that.
 
+## Without us
+
+Our server only carries emails to Stellar. If it is ever gone, you can do that yourself with your
+account's code, which is in every answer to `Balance`.
+
+1. Write the email as always, to the same address, with a Bcc to another mailbox of yours.
+2. Download the original from that mailbox, as `letter.eml`. The copy under "Sent" won't do, because
+   it isn't signed.
+3. Run `npm run leave -- <code> letter.eml`. It proves the email on your computer and brings it to
+   Stellar, with a throwaway key that pays the fee.
+
+This works for lending, for taking back an offer, and for up to 50 USDC a day to a Stellar address
+you have paid before. Other payments need a confirm code, which only our server may give. Once it has
+been silent for 30 days, the tool makes the code itself. What it can't do is pay an email address,
+because that takes a proof of the relay's secret.
+
 ## What the ledger sees
 
 This is all of a sealed letter, for `Send 3 USDC to tunde@practice.test`:
@@ -98,10 +121,10 @@ This is all of a sealed letter, for `Send 3 USDC to tunde@practice.test`:
 | | |
 |---|---|
 | Provider | `practice.test`, and its public key |
-| Account | `0552bf14…5e789c3d` |
-| Request | Send 3.00 USDC to account `2f564c5b…f11ec955`, whose owner is at `practice.test` |
-| Written | 24 December 2026, 02:09:36 UTC |
-| ID | `2a99faac…fa94d7b5`, which only this email has |
+| Account | `131d7d97…e3e7845d` |
+| Request | Send 3.00 USDC to account `1027b0d9…9c3b35ed`, whose owner is at `practice.test` |
+| Written | 24 December 2026, 14:21:41 UTC |
+| ID | `180d6b63…a80a25eb`, which only this email has |
 | Proof | 9,152 bytes |
 
 So amounts are public, and so is which account pays which. The two email addresses aren't, and
@@ -137,14 +160,14 @@ Finance does the second on Ethereum. On Stellar, these are the closest:
 
 | | |
 |---|---|
-| Mail | [CDJQ6JU24XPTAXHNINA62FGEMVMKCKXT3T3DJXXSXA4GXYNTPAAL3QZ4](https://stellar.expert/explorer/testnet/contract/CDJQ6JU24XPTAXHNINA62FGEMVMKCKXT3T3DJXXSXA4GXYNTPAAL3QZ4) |
-| Seal | [CBKQGTRV7Q2XLXPU5UZUK5ZRNV6X6CNWMSOPSOXUQYTT4XE2HCLGBYG3](https://stellar.expert/explorer/testnet/contract/CBKQGTRV7Q2XLXPU5UZUK5ZRNV6X6CNWMSOPSOXUQYTT4XE2HCLGBYG3) |
-| Auction | [CDOHKJ2BHLBAUTVW3DZMKII6EKD7ID466INRB6JB3L3M4ABAHFEVGQXQ](https://stellar.expert/explorer/testnet/contract/CDOHKJ2BHLBAUTVW3DZMKII6EKD7ID466INRB6JB3L3M4ABAHFEVGQXQ) |
-| Test dollars | [CBBWHP4KPXPWZ4Y6MQUYNSLF6F2CGXXWF2W5QVFURFKI4GJM22GJCCXW](https://stellar.expert/explorer/testnet/contract/CBBWHP4KPXPWZ4Y6MQUYNSLF6F2CGXXWF2W5QVFURFKI4GJM22GJCCXW) |
-| Test Treasury fund | [CABJG2SV363HIGHCTRSQ3ILCNFINPRL3VBGTZ5UUTRDGYK2JPRSZPJ5F](https://stellar.expert/explorer/testnet/contract/CABJG2SV363HIGHCTRSQ3ILCNFINPRL3VBGTZ5UUTRDGYK2JPRSZPJ5F) |
+| Mail | [CDAVHYQOTY2RJS2TYFK7IMA356WD7XZVORNWVOVNPEM7KSUKGXXP7P6H](https://stellar.expert/explorer/testnet/contract/CDAVHYQOTY2RJS2TYFK7IMA356WD7XZVORNWVOVNPEM7KSUKGXXP7P6H) |
+| Seal | [CDHBMWAZ6RD5BFPSMBKPJVRMATXYPWBY6ALIV7SDO5IG7NRCTZOYX4JG](https://stellar.expert/explorer/testnet/contract/CDHBMWAZ6RD5BFPSMBKPJVRMATXYPWBY6ALIV7SDO5IG7NRCTZOYX4JG) |
+| Auction | [CAGHTHKWJSGF72SWF66SYOBYETRG4YFCGYFNHGZHCDN2XJ5PBBL2LU2Z](https://stellar.expert/explorer/testnet/contract/CAGHTHKWJSGF72SWF66SYOBYETRG4YFCGYFNHGZHCDN2XJ5PBBL2LU2Z) |
+| Test dollars | [CDKC6BJITK5Z5ZO7YZ4THN7FMTQOSYWOJZF6PLLJ3LGPC53QA2HOU5QF](https://stellar.expert/explorer/testnet/contract/CDKC6BJITK5Z5ZO7YZ4THN7FMTQOSYWOJZF6PLLJ3LGPC53QA2HOU5QF) |
+| Test Treasury fund | [CBALTM5B5KAVOGQNI2H2MQRLW5ZJ4YVFJROHBHWTTEZH6PIECKSIMWLI](https://stellar.expert/explorer/testnet/contract/CBALTM5B5KAVOGQNI2H2MQRLW5ZJ4YVFJROHBHWTTEZH6PIECKSIMWLI) |
 
-The payment from the table above: [`2399cd80…`](https://stellar.expert/explorer/testnet/tx/2399cd8043890245855eac10260f3ba3632a9e6fa2aad3048692241fc5b898f6).
-An offer to lend, approved by a sealed letter: [`2b8bbcc0…`](https://stellar.expert/explorer/testnet/tx/2b8bbcc08b3d2bac5068c4bc9a7b0c21da88db55369beed4fcee40e3c59fa3cb).
+The payment from the table above: [`cc6dc482…`](https://stellar.expert/explorer/testnet/tx/cc6dc4829a40abd9920ede6d44ae30dc6a940f7d3a3b3f23c240d6727625336e).
+An offer to lend, approved by a sealed letter: [`f116d553…`](https://stellar.expert/explorer/testnet/tx/f116d553749982ea4ba32e051a3fda6f4649421325dd74936016814f251ea588).
 
 A transaction with a sealed letter takes 113 million CPU instructions, 28% of what one may use, and
 the payments we made cost between 0.007 and 0.019 XLM in fees. Closing a full round of 100 offers
@@ -200,13 +223,11 @@ one or move anything. There is no upgrade function in any contract.
 - The dollars and the Treasury fund are test tokens issued by us, and the fund's price is set by us.
 - The borrower is our own program. It joins a round as soon as someone offers to lend.
 - A day of a loan lasts 20 seconds on testnet, so a 30-day loan takes ten minutes.
-- The practice inbox on the page uses a mail provider that we run, `practice.test`. The live mail
+- The practice inbox in the app uses a mail provider that we run, `practice.test`. The live mail
   contract trusts its key next to Gmail's. It can only sign for its own addresses.
 - Letters in the practice inbox are kept in memory, so a restart of the server clears them. The
   accounts and the money are on the ledger and stay.
 - Amounts are public on the ledger, and so is which account pays which.
-- If the relay disappeared, people would need their account's code to seal a letter themselves. The
-  contract allows that, but the relay doesn't hand the codes out yet and there is no tool for it.
 - Only Gmail works. Outlook doesn't sign the "To" line, so its emails can't be tied to us. We
   haven't checked Yahoo and iCloud yet.
 - If the fund lost more than 5% during a loan and the borrower didn't pay, lenders would share the
@@ -217,7 +238,7 @@ one or move anything. There is no upgrade function in any contract.
 The published rate, with the volume behind it:
 
 ```
-stellar contract invoke --network testnet --source <you> --id CDOHKJ2BHLBAUTVW3DZMKII6EKD7ID466INRB6JB3L3M4ABAHFEVGQXQ -- last_rate --days 30
+stellar contract invoke --network testnet --source <you> --id CAGHTHKWJSGF72SWF66SYOBYETRG4YFCGYFNHGZHCDN2XJ5PBBL2LU2Z -- last_rate --days 30
 ```
 
 An email account answers `require_auth` like any other account, but only for calls that an email can
@@ -278,8 +299,8 @@ emails a day, counting both ways.
    A name with a CNAME record can't have others, so connect the site with an A record, or give the
    mail a subdomain of its own.
 2. Add a webhook for `email.received` that points to `/api/resend` on your server.
-3. Put the API key and the webhook's secret in `.env`, as `RESEND_API_KEY` and
-   `RESEND_WEBHOOK_SECRET`, and start.
+3. Make an API key with full access, because one for sending can't read what arrives. Put it and the
+   webhook's secret in `.env`, as `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`, and start.
 
 **Through a Gmail account**
 

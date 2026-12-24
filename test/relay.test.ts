@@ -33,7 +33,8 @@ function relay(answers: Record<string, unknown>) {
     },
   };
   const letter = { approval: async () => "letter" };
-  const reader = { read: async () => ({ ...letter, order: answer("read") }) };
+  const read = async () => ({ ...letter, order: answer("read") });
+  const reader = { read, codeOf: () => "c0de" };
   const rounds = { closesIn: () => 60, refresh: async () => {}, positions: () => [] };
   const subject = new Relay(
     stellar as unknown as Stellar,
@@ -52,6 +53,11 @@ function relay(answers: Record<string, unknown>) {
 
 const order = (...action: unknown[]) => ({ name: Buffer.alloc(32), account: ADA, action });
 const write = (subject: string) => provider.write("ada@mail.test", "pay@post.test", subject);
+
+test("tells owners their account's code, and nobody else", async () => {
+  const [answer] = await relay({ read: order("Balance"), balance: 0n }).handle(write("Balance"));
+  assert.deepEqual([answer.to, answer.code], ["ada@mail.test", "c0de"]);
+});
 
 test("doesn't answer mail that may not be from who it says", async () => {
   const { handle, calls } = relay({ read: order("Balance"), balance: 0n });

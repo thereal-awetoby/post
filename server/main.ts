@@ -1,9 +1,11 @@
 // `npm start`: serves the page, answers emails, and keeps the rounds going.
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize } from "node:path";
+import { brotliCompressSync, constants } from "node:zlib";
 import { Keypair } from "@stellar/stellar-sdk";
 import type { Deployment } from "./deploy.ts";
 import { lookUpKey } from "./keys.ts";
@@ -16,7 +18,7 @@ import { Provider } from "./provider.ts";
 import { Relay } from "./relay.ts";
 import { Resend } from "./resend.ts";
 import { Rounds } from "./rounds.ts";
-import { Sealer, toScVal } from "./seal.ts";
+import { allCodes, Sealer, toScVal } from "./seal.ts";
 import { Stellar } from "./stellar.ts";
 import { Store } from "./store.ts";
 
@@ -24,14 +26,18 @@ const PRACTICE_DOMAIN = "practice.test";
 const TICK = 5_000;
 const DAY = 24 * 60 * 60 * 1000;
 const LARGEST_REQUEST = 1_000_000;
+const PAGES: Record<string, string> = { "/": "/index.html", "/app": "/app.html" };
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
 };
+
+const QUICKLY = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };
 
 const JSON_HEADERS = {
   "content-type": "application/json",
@@ -54,7 +60,7 @@ const sealer = new Sealer(
   deployment.contracts.mail,
   deployment.payTo,
   await Prover.install(),
-  Buffer.from(env.ACCOUNT_SECRET ?? "", "hex"),
+  allCodes(Buffer.from(env.ACCOUNT_SECRET ?? "", "hex")),
 );
 const relay = new Relay(
   stellar,
@@ -143,7 +149,7 @@ createServer(async (request, response) => {
   const route = routes[`${request.method} ${url.pathname}`];
   try {
     if (route) json(response, 200, await route(request, url, response));
-    else await file(response, url.pathname);
+    else await file(request, response, url.pathname);
   } catch (error) {
     if (error instanceof Refusal) return json(response, 400, { error: error.message });
     console.error(error);
@@ -184,18 +190,33 @@ function json(response: ServerResponse, status: number, data: unknown) {
   response.end(JSON.stringify(data, amounts));
 }
 
-async function file(response: ServerResponse, path: string) {
+async function file(request: IncomingMessage, response: ServerResponse, path: string) {
   // `normalize` keeps "/../" from leaving the folder.
-  const name = join("web", normalize(path === "/" ? "/index.html" : path));
+  const name = join("web", normalize(PAGES[path] ?? path));
   const content = await readFile(name).catch(() => null);
   if (!content) return json(response, 404, { error: "There is nothing here." });
+
+  const { "if-none-match": known = "", "accept-encoding": encodings = "" } = request.headers;
+  const version = `"${createHash("sha256").update(content).digest("base64url")}"`;
   const lasting = /^\/(art|font)\//.test(path);
-  response.writeHead(200, {
-    "content-type": TYPES[extname(name)] ?? "application/octet-stream",
-    "cache-control": lasting ? "public, max-age=86400" : "no-cache",
+  const headers = {
+    "cache-control": lasting ? "public, max-age=86400, stale-while-revalidate=604800" : "no-cache",
     "content-security-policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+    etag: version,
     "referrer-policy": "no-referrer",
+    vary: "accept-encoding",
     "x-content-type-options": "nosniff",
+  };
+  if (known.includes(version)) {
+    response.writeHead(304, headers).end();
+    return;
+  }
+  // Pictures and fonts are as small as they get.
+  const shrinks = !lasting && /\bbr\b/.test(String(encodings));
+  response.writeHead(200, {
+    ...headers,
+    "content-type": TYPES[extname(name)] ?? "application/octet-stream",
+    ...(shrinks && { "content-encoding": "br" }),
   });
-  response.end(content);
+  response.end(shrinks ? brotliCompressSync(content, QUICKLY) : content);
 }

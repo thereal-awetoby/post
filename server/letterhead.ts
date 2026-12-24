@@ -12,6 +12,7 @@ const STYLE = {
     "font-size:16px;line-height:1.55",
   title: "margin:0 0 18px;font-size:28px;font-weight:600;line-height:1.15;letter-spacing:-0.025em",
   line: "margin:0 0 12px",
+  keep: "margin:28px 0 0;font-size:13px;color:#62646c;word-break:break-word",
   button:
     "display:inline-block;margin:16px 12px 0 0;padding:12px 20px;background:#0a0a0b;color:#ffffff;" +
     "font-weight:600;text-decoration:none",
@@ -24,14 +25,16 @@ const STYLE = {
 const SEAL = { filename: "seal.webp", path: "web/art/seal-small.webp", cid: "seal" };
 
 /** An email as text and as HTML. Its actions become ready-made emails. */
-export function render({ subject, text, actions, hash }: Message, payTo: string) {
+export function render({ subject, text, actions, hash, code }: Message, payTo: string) {
   const mail = (subject: string) => `mailto:${payTo}?subject=${encodeURIComponent(subject)}`;
+  const keep = code && `Keep this email. With your account's code, you can use it even if we are gone: ${code}`;
   const foot = "Post runs on Stellar's test network. No real money is involved.";
   return {
     text: [
       ...text,
       ...actions.map((action) => `${action.label}: ${mail(action.subject)}`),
       ...(hash ? [`See it on Stellar: ${EXPLORER}${hash}`] : []),
+      ...(keep ? [keep] : []),
       foot,
     ].join("\n\n"),
     html: tag(
@@ -44,6 +47,7 @@ export function render({ subject, text, actions, hash }: Message, payTo: string)
         ...text.map((line) => tag("p", STYLE.line, escape(line))),
         ...actions.map((action) => link(STYLE.button, mail(action.subject), action.label)),
         hash ? receipt(EXPLORER + hash) : "",
+        keep ? tag("p", STYLE.keep, escape(keep)) : "",
       ),
       tag("p", `${STYLE.text};${STYLE.foot}`, foot),
     ),

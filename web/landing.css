@@ -1,0 +1,690 @@
+/* The landing page: from a painting into a gallery, and on to how it all works. */
+
+:root {
+  /** The painting, for when it can't move. */
+  --still: url("/art/hero.webp") 62% 100% / cover;
+}
+
+/* Two lines at any size. */
+h1 {
+  width: 5.4em;
+  font-size: clamp(3.25rem, 7.6vw, 8.25rem);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+
+#stage {
+  --way: 105svh;
+  position: relative;
+}
+
+#stage::after {
+  content: "";
+  display: block;
+  height: var(--way);
+}
+
+#wall {
+  --out: 0;
+  --shift: -100vw;
+  --drop: 100vh;
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: clip;
+}
+
+/* One picture of a room, cut in nine: the corners keep their shape, so the room
+   fits any window. */
+#wall::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image: url("/art/room.webp") 400 360 540 360 fill / calc(100vw / 6) 15vw 22.5vw stretch;
+  filter: brightness(calc(0.15 + 0.85 * var(--out)));
+  transform: scale(calc(1.35 - 0.35 * var(--out)));
+  transform-origin: 70% 40%;
+  will-change: transform, filter;
+}
+
+/* The marble floor reflects both pictures, and runs out into the black below. */
+#wall::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 16.4vw;
+  background:
+    linear-gradient(transparent 35%, #000),
+    radial-gradient(21vw 13vw at 33% 0, rgb(255 246 232 / 0.3), transparent),
+    radial-gradient(12vw 14vw at 74.5% 0, rgb(70 130 255 / 0.42), transparent);
+}
+
+#painting {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  pointer-events: none;
+}
+
+#gilt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  pointer-events: none;
+}
+
+/* There from the first moment: the sky that the painting starts with. */
+#night {
+  position: absolute;
+  inset: 0;
+  background:
+    url("/art/sky-night-small.webp") 72% 100% / cover,
+    linear-gradient(#111c4b, #192255 25%, #3c305d 50%, #8c5167 75%, #9b5561);
+}
+
+/* For browsers that can't draw the painting. */
+.flat #gilt {
+  background: var(--still);
+}
+
+header {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 1.375rem var(--edge);
+  font-size: 0.9375rem;
+}
+
+/* Keeps the menu readable on the carvings above the wall. */
+header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -1.5rem;
+  background: linear-gradient(rgb(0 0 0 / 0.72), transparent);
+  opacity: var(--out);
+}
+
+nav {
+  display: flex;
+  gap: 2.25rem;
+}
+
+nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.35em;
+}
+
+header .button {
+  justify-self: end;
+}
+
+#opening {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: min(54vw, 50rem);
+  height: 100svh;
+  padding: 0 0 9svh var(--edge);
+  opacity: calc(1 - 3.4 * var(--out));
+  transform: translateY(calc(var(--out) * -16svh));
+}
+
+#opening p {
+  max-width: 27em;
+  margin: 1.75rem 0 2rem;
+  font-size: clamp(1.0625rem, 1.25vw, 1.25rem);
+  line-height: 1.42;
+}
+
+.hung #opening {
+  visibility: hidden;
+}
+
+#write {
+  visibility: hidden;
+}
+
+#write.open {
+  visibility: visible;
+}
+
+#hang {
+  display: grid;
+  grid-template-columns: minmax(0, 38vw) clamp(18rem, 27vw, 34rem);
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--band) * 2 + clamp(1.5rem, 2.6vw, 3rem));
+  padding: calc(5.5rem + var(--band)) calc(var(--edge) + var(--band)) calc(12vw + var(--band));
+}
+
+#holder {
+  position: relative;
+  height: clamp(24rem, 66svh, 46rem);
+}
+
+#lines {
+  transform: translateX(var(--shift));
+  will-change: transform;
+}
+
+#lines h2 {
+  font-size: clamp(2.125rem, 3.5vw, 3.75rem);
+}
+
+#wall:not(.hung) #lines {
+  pointer-events: none;
+}
+
+/* Subject lines, on the wall. The one that is lit says what comes of it. */
+#examples {
+  margin-block: clamp(1.25rem, 2.4vw, 2.5rem) clamp(1.5rem, 2.4vw, 2.25rem);
+  border-bottom: 1px solid var(--faint);
+}
+
+#examples li {
+  display: grid;
+  grid-template-rows: auto 0fr;
+  border-top: 1px solid var(--faint);
+  transition: grid-template-rows 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+#examples .on {
+  grid-template-rows: auto 1fr;
+}
+
+#examples button {
+  padding: 0.5em 0;
+  color: rgb(255 255 255 / 0.56);
+  font-size: clamp(1.1875rem, 1.95vw, 2.125rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  transition: color 0.3s;
+}
+
+#examples :is(button:hover, .on button) {
+  color: #fff;
+}
+
+#examples p {
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.8);
+}
+
+#examples p span {
+  display: block;
+  max-width: 32em;
+  padding-bottom: 1.125rem;
+}
+
+.note {
+  margin-top: 0.875rem;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+#statement {
+  position: relative;
+  overflow: clip;
+  min-height: 104vw;
+  padding: 11rem var(--edge) 0;
+}
+
+#statement p {
+  position: relative;
+  z-index: 1;
+  max-width: 12.4em;
+  font-size: clamp(2rem, 4.3vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+
+#statement img {
+  background: #6d7ea5;
+  position: absolute;
+  height: auto;
+}
+
+#statement img:first-of-type {
+  top: 15vw;
+  right: 5vw;
+  width: 34vw;
+  rotate: 4deg;
+}
+
+#statement img:last-of-type {
+  bottom: 8vw;
+  left: 13vw;
+  width: 25vw;
+  rotate: -8deg;
+}
+
+#proof,
+#how {
+  background: #fff;
+  color: var(--ink);
+}
+
+#proof {
+  padding: clamp(5rem, 11vw, 10rem) var(--edge) clamp(3rem, 6vw, 6rem);
+}
+
+.title {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem 4rem;
+  align-items: end;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  margin-top: 2.5rem;
+}
+
+.more a:not(.button) {
+  color: var(--blue);
+}
+
+.more a:not(.button):hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.more .button {
+  background: var(--ink);
+  color: #fff;
+}
+
+.more .button:hover {
+  background: var(--blue);
+}
+
+.title p {
+  max-width: 26em;
+  color: var(--faded);
+}
+
+#how {
+  padding: clamp(3rem, 6vw, 6rem) var(--edge) clamp(5rem, 11vw, 10rem);
+}
+
+#how ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(1rem, 1.8vw, 2rem);
+  margin-top: clamp(2.5rem, 4.5vw, 4.5rem);
+}
+
+#how img {
+  background: #5d4a4e;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 1.125rem;
+}
+
+#how li p {
+  margin-top: 0.35rem;
+  color: var(--faded);
+  font-size: 1rem;
+}
+
+#lending > .button {
+  margin-bottom: clamp(3rem, 6vw, 5rem);
+}
+
+#lending h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+#facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3.5rem clamp(2rem, 5vw, 5.5rem);
+  padding: clamp(5rem, 11vw, 10rem) var(--edge);
+}
+
+#facts h2 {
+  font-size: clamp(1.5rem, 2.2vw, 2.125rem);
+  letter-spacing: -0.025em;
+}
+
+#facts :is(p, li) {
+  margin-top: 1rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+#facts li {
+  padding-top: 1rem;
+  border-top: 1px solid var(--faint);
+}
+
+#facts :is(b, a) {
+  color: #fff;
+  font-weight: 500;
+}
+
+footer {
+  position: relative;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 2.5rem clamp(2rem, 5vw, 5.5rem);
+  align-items: start;
+  padding: 4rem var(--edge) 0;
+  border-top: 1px solid var(--faint);
+  font-size: 0.9375rem;
+}
+
+footer > .button {
+  justify-self: start;
+}
+
+footer h2 {
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: 0;
+}
+
+footer :is(p, li) {
+  margin-top: 0.4rem;
+  color: var(--soft);
+}
+
+/* Cut out of the evening sky. */
+.wordmark {
+  grid-column: 1 / -1;
+  margin: 2vw 0 -0.23em -0.055em;
+  background: url("/art/sky-night.webp") 60% 86% / 116% auto;
+  background-clip: text;
+  color: transparent;
+  font-size: 53.2vw;
+  font-weight: 600;
+  line-height: 0.86;
+  letter-spacing: -0.065em;
+  user-select: none;
+}
+
+@keyframes light {
+  from {
+    color: rgb(255 255 255 / 0.22);
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(14vw) rotate(7deg);
+  }
+  to {
+    transform: translateY(-9vw) rotate(-5deg);
+  }
+}
+
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes enter {
+  from {
+    transform: translateX(-50%) scale(1.22);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(45%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    #statement p {
+      view-timeline: --statement;
+    }
+
+    #statement span {
+      animation: light linear both;
+      animation-timeline: --statement;
+      animation-range: cover calc(20% + 36% * var(--place)) cover calc(25% + 36% * var(--place));
+    }
+
+    #statement img {
+      animation: settle linear both;
+      animation-timeline: view();
+    }
+
+    /* The names get blacked out as the letter comes up. */
+    #proof .bar {
+      animation: strike linear both;
+      animation-timeline: view();
+      animation-range: cover 22% cover 40%;
+    }
+
+    #how img {
+      animation: unveil linear both;
+      animation-timeline: view();
+      animation-range: entry 15% cover 38%;
+    }
+
+    .hall {
+      animation: enter linear both;
+      animation-timeline: view();
+      animation-range: entry;
+    }
+
+    .wordmark {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 95%;
+    }
+  }
+}
+
+@media (max-width: 62rem) {
+  :root {
+    --still: url("/art/hero-small.webp") 50% 100% / cover;
+  }
+
+  #wall::before {
+    border-image: url("/art/room-small.webp") 400 0 540 0 fill / 9.5rem 0 15rem 0 stretch;
+    transform-origin: 50% 30%;
+  }
+
+  header {
+    grid-template-columns: 1fr auto;
+    padding-block: 1rem;
+  }
+
+  nav {
+    display: none;
+  }
+
+  #opening {
+    justify-content: flex-start;
+    width: min(66vw, 30rem);
+    padding-top: 12.5svh;
+  }
+
+  #opening p {
+    margin: 1.125rem 0 1.375rem;
+  }
+
+  #wall::after {
+    height: 11rem;
+    background:
+      linear-gradient(transparent 35%, #000),
+      radial-gradient(60vw 7rem at 50% 0, rgb(255 246 232 / 0.3), transparent);
+  }
+
+  #hang {
+    grid-template-columns: minmax(0, 40rem);
+    gap: calc(var(--band) + 2.5rem);
+    padding-bottom: 14rem;
+  }
+
+  #holder {
+    order: -1;
+    height: 54svh;
+  }
+
+  #lines {
+    transform: translateY(var(--drop));
+  }
+
+  #statement {
+    min-height: 0;
+    padding-top: 6rem;
+    padding-bottom: 118vw;
+  }
+
+  #statement p {
+    max-width: none;
+  }
+
+  #statement img:first-of-type {
+    top: auto;
+    right: -4vw;
+    bottom: 14vw;
+    width: 62vw;
+  }
+
+  #statement img:last-of-type {
+    bottom: 5vw;
+    left: 5vw;
+    width: 40vw;
+  }
+
+  .title,
+  .sides,
+  #facts,
+  footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sides {
+    gap: 2rem;
+  }
+
+  #original,
+  #letter {
+    height: auto;
+    max-height: 22rem;
+  }
+
+  #letter {
+    max-height: none;
+    padding-bottom: 6.5rem;
+  }
+
+  #seal {
+    width: 8.5rem;
+    transform: translate(0, 22%);
+  }
+
+  #how ol {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.25rem 1.25rem;
+  }
+
+  footer {
+    gap: 2.25rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  body {
+    font-size: 1rem;
+  }
+
+  #opening p {
+    width: 52vw;
+    font-size: 0.9375rem;
+  }
+
+  #sealed {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+
+  #how li {
+    display: grid;
+    grid-template-columns: 36vw 1fr;
+    grid-template-rows: auto 1fr;
+    column-gap: 1.125rem;
+  }
+
+  #how ol {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  #how img {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  #stage::after,
+  header::before {
+    display: none;
+  }
+
+  #stage {
+    --way: 100svh;
+  }
+
+  #examples li {
+    grid-template-rows: auto 1fr;
+  }
+
+  #examples button {
+    color: #fff;
+  }
+
+  #wall {
+    position: relative;
+  }
+
+  #wall #opening {
+    position: relative;
+    width: auto;
+    background: var(--still);
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+}

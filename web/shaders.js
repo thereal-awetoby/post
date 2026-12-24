@@ -67,6 +67,7 @@ void main() {
 
 /** Rings around the letter, two axes through it, and what travels on them. */
 export const LINES = `${TOOLS}
+uniform vec4 frame;
 uniform vec2 pixels, star, ripple;
 uniform float unit, point, drawn, words;
 float line(float away) { return clamp(1.0 - abs(away) / point, 0.0, 1.0); }
@@ -93,8 +94,11 @@ void main() {
   // A ring that runs outwards when a letter has arrived.
   float wave = ripple.x * unit * float(${RINGS});
   a += (1.0 - ripple.x) * exp(-abs(r - wave) / (4.0 * point)) * 0.8 * ripple.y;
-  // In the gallery they run out before the canvas ends.
-  a = min(a, 1.0) * mix(0.6 - 0.6 * smoothstep(0.72, 0.98, uv.y), 1.0, words);
+  // In the gallery they stay in their frame, and leave the wall to the words.
+  vec2 in_x = step(vec2(frame.x, -frame.x - frame.z), vec2(1, -1) * uv.x * pixels.x);
+  vec2 in_y = step(vec2(frame.y, -frame.y - frame.w), vec2(1, -1) * uv.y * pixels.y);
+  float inside = in_x.x * in_x.y * in_y.x * in_y.y;
+  a = min(a, 1.0) * mix(smoothstep(0.0, 0.5, words), mix(0.6, 1.0, words), inside);
   color = vec4(a);
 }`;
 

@@ -45,6 +45,8 @@ export interface Letter {
 export interface Reader {
   /** Throws `Refused` if the contracts wouldn't take this email. */
   read(email: Email, from: string): Promise<Letter>;
+  /** The code of someone's account, or null if it is named without one. */
+  codeOf(address: string): string | null;
 }
 
 /** Leaves the reading to the mail contract. */
@@ -61,6 +63,10 @@ export class OpenReader implements Reader {
     const approval = open(email);
     const order = await this.#stellar.read(this.#mail, "read", approval);
     return { order, approval: async () => approval };
+  }
+
+  codeOf() {
+    return null;
   }
 }
 

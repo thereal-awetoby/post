@@ -52,8 +52,8 @@ function boxOf([left, right, bottom, top], scale, [x, z], [atX, atY]) {
   return [...corner, (right - left) * scale, (top - bottom) * scale];
 }
 
-/** `small` pictures are half the size, for phones. */
-export async function createPainting(canvas, folder, small) {
+/** Starts with pictures of half the size, so that it starts soon. */
+export async function createPainting(canvas, folder) {
   const gl = canvas.getContext("webgl2", { antialias: false });
   if (!gl) throw new Error("This browser has no WebGL.");
   const programs = Object.fromEntries(
@@ -62,11 +62,21 @@ export async function createPainting(canvas, folder, small) {
       .map(([name, code]) => [name, program(gl, shaders.VERTEX, code)]),
   );
   const names = LAYERS.flatMap(([name, other]) => [`${name}-day`, `${name}-${other}`]);
-  const files = [...names.map((name) => (small ? `${name}-small` : name)), "letter-small"];
-  const pictures = await Promise.all(files.map((name) => load(`${folder}/${name}.webp`)));
-  const textures = Object.fromEntries(
-    pictures.map((picture, index) => [names[index] ?? "letter", texture(gl, picture)]),
+  const textures = {};
+  await Promise.all(
+    [...names, "letter"].map(async (name) => {
+      textures[name] = texture(gl, await load(`${folder}/${name}-small.webp`));
+    }),
   );
+
+  /** Swaps in the pictures of full size, one after the other. */
+  async function refine() {
+    for (const name of names) {
+      const small = textures[name];
+      textures[name] = texture(gl, await load(`${folder}/${name}.webp`));
+      gl.deleteTexture(small);
+    }
+  }
 
   // Every layer is one rectangle.
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -132,7 +142,7 @@ export async function createPainting(canvas, folder, small) {
     gl.disable(gl.SCISSOR_TEST);
     const canvasSize = [canvas.width, canvas.height];
     const point = Math.max(1, ratio);
-    const lines = { star, unit: scene.ring, point, pixels: canvasSize, drawn, ripple, words };
+    const lines = { frame, star, unit: scene.ring, point, pixels: canvasSize, drawn, ripple, words };
     draw("LINES", [0, 0, ...canvasSize], lines);
     gl.enable(gl.SCISSOR_TEST);
 
@@ -178,7 +188,7 @@ export async function createPainting(canvas, folder, small) {
     );
   }
 
-  return { render };
+  return { render, refine };
 }
 
 async function load(url) {

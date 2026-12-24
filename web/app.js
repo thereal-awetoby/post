@@ -1,10 +1,13 @@
-// The page: a mailbox for a practice address, and what's happening on Stellar.
+// The app: an inbox for a practice address, the account behind it, the lending
+// round, what Stellar saw, and the way out if our server is ever gone.
 
+import { api } from "./api.js";
 import { $, button, clock, EXPLORER, link, percent, tag } from "./dom.js";
+import { createFlights } from "./flight.js";
 import { showLetters, showSending } from "./letters.js";
+import { setUpOffer } from "./offer.js";
 import { preview, setUpTricks, showEmail } from "./proof.js";
 import { showRound, showTime } from "./round.js";
-import { openStage, sendLetter } from "./stage.js";
 
 const REFRESH = 5_000;
 const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -13,36 +16,46 @@ const STEPS = [
   "Send 5 USDC to tunde@practice.test",
   "Lend 100 USDC for 30 days at 3%",
 ];
-const CONTRACTS = {
-  mail: "Email accounts",
-  seal: "Proof checker",
-  auction: "Lending auction",
-  usd: "Test dollars",
-  fund: "Test Treasury fund",
-  faucet: "Faucet",
-};
 
+const views = [...document.querySelectorAll("[data-view]")];
+const flights = createFlights(document.body, star, flash);
 const guest = guestAddress();
 let overview = null;
 let mailbox = { letters: [], account: null };
 let waiting = false;
 
+addEventListener("hashchange", showView);
+showView();
 $("from").textContent = guest;
 $("steps").append(
   ...STEPS.map((subject) => tag("li", button(subject, () => compose(subject)))),
 );
 $("compose").addEventListener("submit", (event) => {
   event.preventDefault();
-  send($("subject").value);
+  send($("subject").value, event.submitter ?? $("send"));
 });
 $("subject").addEventListener("input", showPreview);
+$("copy-code").addEventListener("click", copy);
+$("copy-command").addEventListener("click", copy);
+setUpOffer(send);
 setUpTricks(ask);
-lightWords($("statement").querySelector("p"));
-openStage();
 
 await refresh(true);
 setInterval(refresh, REFRESH);
 setInterval(countDown, 1_000);
+
+/** Shows the view that the address asks for. */
+function showView() {
+  const name = location.hash.slice(1);
+  const chosen = views.find(({ dataset }) => dataset.view === name) ?? views[0];
+  for (const view of views) view.hidden = view !== chosen;
+  document.body.dataset.open = chosen.dataset.view;
+  for (const tab of $("tabs").children) {
+    const current = tab.hash === `#${chosen.dataset.view}`;
+    current ? tab.setAttribute("aria-current", "page") : tab.removeAttribute("aria-current");
+  }
+  scrollTo(0, 0);
+}
 
 /** A random address, kept in this browser. */
 function guestAddress() {
@@ -57,24 +70,6 @@ function guestAddress() {
   }
 }
 
-/** Some answers come in lines: first the steps, as they happen, for `onStep`. */
-async function api(method, path, body, onStep) {
-  try {
-    const response = await fetch(path, { method, body });
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let text = "";
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return JSON.parse(text);
-      const lines = (text + value).split("\n");
-      text = lines.pop();
-      for (const line of lines) onStep(JSON.parse(line).step);
-    }
-  } catch {
-    return { error: "Can't reach the server. Check your connection and try again." };
-  }
-}
-
 function compose(subject) {
   $("subject").value = subject;
   $("subject").focus({ preventScroll: true });
@@ -85,29 +80,28 @@ function showPreview() {
   preview(guest, $("to").textContent, $("subject").value);
 }
 
-async function send(subject) {
-  if (waiting) return;
+/** Sends an email from a button. `report` gets each step on its way. */
+async function send(subject, from, report) {
+  if (waiting) return {};
   busy(true);
   $("problem").hidden = true;
-  const letter = sendLetter($("compose").querySelector("button"));
+  const letter = flights.send(from);
   const sending = showSending(subject);
-  sending.item.scrollIntoView({ block: "nearest" });
-
   const email = { address: guest, subject, after: newest() };
-  const answer = await api("POST", "/api/practice", JSON.stringify(email), (step) => {
+  const box = await api("POST", "/api/practice", JSON.stringify(email), (step) => {
     letter.reach(step);
     sending.reach(step);
+    report?.(step);
   });
-  letter.arrive(!answer.error);
-  sending.item.remove();
+  const { error } = box;
+  letter.arrive(!error);
   busy(false);
-  if (answer.error) {
-    $("problem").textContent = answer.error;
-    $("problem").hidden = false;
-  }
-  showMailbox(answer.error ? mailbox : answer);
-  if (!answer.error) $("subject").value = nextStep() ?? "";
+  $("problem").textContent = error ?? "";
+  $("problem").hidden = !error;
+  showMailbox(error ? mailbox : box, { answered: true });
+  if (!error && ["", subject].includes($("subject").value)) $("subject").value = nextStep() ?? "";
   refresh();
+  return { error, answer: mailbox.letters[0] };
 }
 
 /** Asks the contract what it makes of a sealed letter. */
@@ -121,7 +115,7 @@ async function ask(letter) {
 /** One thing at a time, because each email changes what the next one can do. */
 function busy(yes) {
   waiting = yes;
-  for (const element of document.querySelectorAll("form button, .actions button, #tricks button")) {
+  for (const element of document.querySelectorAll("form .button, .actions button, #tricks button")) {
     element.disabled = yes;
   }
 }
@@ -132,7 +126,7 @@ async function refresh(first = false) {
     api("GET", `/api/practice?address=${encodeURIComponent(guest)}&after=${newest()}`),
   ]);
   if (!round.error) showOverview(round);
-  if (!box.error && !waiting) showMailbox(box, first === true);
+  if (!box.error && !waiting) showMailbox(box, { first: first === true });
   if (first === true) {
     $("subject").value = nextStep() ?? "";
     showPreview();
@@ -144,11 +138,11 @@ function newest() {
   return mailbox.letters[0]?.time ?? 0;
 }
 
-function showMailbox(box, old = false) {
+function showMailbox(box, how = {}) {
   const arrived = box.letters.filter(({ time }) => time > newest());
   mailbox = { account: box.account, letters: [...arrived, ...mailbox.letters] };
-  showLetters(mailbox.letters, { send, inspect, old });
-  showAccount(box.account, old);
+  showLetters(mailbox.letters, { send, inspect }, how);
+  showAccount(box.account, how.first);
   if (overview) showRound(overview, box.account);
   for (const [index, item] of [...$("steps").children].entries()) {
     item.classList.toggle("done", isDone(STEPS[index]));
@@ -157,10 +151,10 @@ function showMailbox(box, old = false) {
   if (answer) showEmail(answer.about);
 }
 
-/** Shows an earlier email in the section about the proof. */
+/** Shows an earlier email next to what became of it on Stellar. */
 function inspect(about) {
   showEmail(about);
-  $("proof").scrollIntoView();
+  location.hash = "stellar";
 }
 
 function isDone(step) {
@@ -197,7 +191,11 @@ function showAccount(account, old) {
       );
     }),
   );
-  if (account) $("explorer").href = `${EXPLORER}/contract/${account.account}`;
+  if (!account) return;
+  $("explorer").href = `${EXPLORER}/contract/${account.account}`;
+  $("code").textContent = account.code;
+  $("command").textContent = `npm run leave -- ${account.code} letter.eml`;
+  $("copy-code").hidden = $("copy-command").hidden = false;
 }
 
 /** Counts an amount up or down to its new value. */
@@ -221,21 +219,16 @@ function showOverview(now) {
   countDown();
   showRound(now, mailbox.account);
   $("to").textContent = now.payTo;
-  $("day").textContent = now.daySeconds;
-  $("month").textContent = Math.round((30 * now.daySeconds) / 60);
+  $("pay-to").textContent = now.payTo;
   $("real-email").replaceChildren(
+    "This inbox is for practice, with test dollars. ",
     ...(now.email
       ? [
-          "You can also write from your own Gmail, to ",
+          "You can do all of it from your own email too: write to ",
           link(now.payTo, `mailto:${now.payTo}?subject=Balance`),
-          ". Only we and your mail provider see your address.",
+          ".",
         ]
       : ["Our address for real email isn't switched on yet."]),
-  );
-  $("contracts").replaceChildren(
-    ...Object.entries(CONTRACTS).map(([name, label]) =>
-      tag("li", link(label, `${EXPLORER}/contract/${now.contracts[name]}`)),
-    ),
   );
 }
 
@@ -245,14 +238,24 @@ function countDown() {
   showTime(seconds, overview.roundSeconds);
 }
 
-/** Each word lights up as it is scrolled past. The style sheet does the lighting. */
-function lightWords(paragraph) {
-  const words = paragraph.textContent.trim().split(/\s+/);
-  paragraph.replaceChildren(
-    ...words.flatMap((word, index) => {
-      const element = tag("span", word);
-      element.style.setProperty("--place", index / words.length);
-      return [element, " "];
-    }),
+/** Where the letter in Mercury's hand is. */
+function star() {
+  const [{ left, top }, room] = [$("star"), document.body].map((element) =>
+    element.getBoundingClientRect(),
   );
+  return [left - room.left, top - room.top];
+}
+
+function flash() {
+  $("star").classList.remove("lit");
+  // Reading a size makes the browser notice, so the light starts over.
+  void $("star").offsetWidth;
+  $("star").classList.add("lit");
+}
+
+/** Copies what is written next to the button. */
+async function copy({ currentTarget: pressed }) {
+  await navigator.clipboard.writeText(pressed.previousElementSibling.textContent);
+  pressed.textContent = "Copied";
+  setTimeout(() => (pressed.textContent = "Copy"), 2_000);
 }
