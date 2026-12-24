@@ -2,6 +2,9 @@
 
 import { $, brief, button, clock, EXPLORER, link, tag } from "./dom.js";
 
+/** What an email goes through. The last one is done when the answer is here. */
+const STEPS = { signed: "Signed", sealed: "Sealed", checked: "Checked", sent: "On Stellar" };
+
 /** Letters that have been on screen, so that only new ones are stamped. */
 const seen = new Set();
 let shown = "";
@@ -26,12 +29,27 @@ export function showLetters(letters, { send, inspect, old }) {
   );
 }
 
+/** Shows how far an email has come. `reach` marks another step as done. */
 export function showSending(subject) {
   $("empty").hidden = true;
-  const item = tag("li", tag("p", `${brief(subject)}: on its way to Stellar…`), "sending");
+  const steps = Object.entries(STEPS).map(([name, label]) => {
+    const step = tag("li", label);
+    step.dataset.name = name;
+    return step;
+  });
+  const track = tag("ol", steps);
+  const item = tag("li", [tag("p", brief(subject)), track], "sending");
   $("letters").prepend(item);
   shown = "";
-  return item;
+  return {
+    item,
+    reach(name) {
+      const index = steps.findIndex(({ dataset }) => dataset.name === name);
+      if (index < 0) return;
+      for (const step of steps.slice(0, index + 1)) step.classList.add("done");
+      track.style.setProperty("--part", (index + 1) / steps.length);
+    },
+  };
 }
 
 function open({ subject, text, actions, hash, time, about }, later, { send, inspect }) {
@@ -51,7 +69,7 @@ function open({ subject, text, actions, hash, time, about }, later, { send, insp
   if (about) row.append(button("See what Stellar saw", () => inspect(about), "second"));
   if (row.children.length) words.append(row);
 
-  const heading = tag("summary", [tag("h4", subject), tag("time", clock(time))]);
+  const heading = tag("summary", [tag("h3", subject), tag("time", clock(time))]);
   const letter = tag("details", [heading, words], hash ? "stamped" : "");
   if (hash) letter.append(postmark(hash, time));
   return tag("li", letter);

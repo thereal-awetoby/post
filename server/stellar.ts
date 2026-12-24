@@ -120,11 +120,13 @@ export class Stellar {
           authorizeEntry(entry, signature, until, this.passphrase),
         ),
       );
+      letter.report?.("sealed");
       const [call] = transaction.operations;
       if (call.type !== "invokeHostFunction") throw new Error("only contract calls need approval");
       transaction = await this.transaction([Operation.invokeHostFunction({ func: call.func, auth })]);
       // This time Stellar runs the account's own check.
       simulation = await this.#simulate(transaction);
+      letter.report?.("checked");
     }
 
     return this.#finish(transaction, simulation);

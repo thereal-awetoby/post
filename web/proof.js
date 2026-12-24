@@ -92,7 +92,8 @@ function showChecks(refused) {
 function showLetter(letter, note = "") {
   $("seal").hidden = letter === null;
   $("bait").textContent = genuine
-    ? "Anyone can copy this letter from Stellar and change it. Try that, and see what the contract says."
+    ? "Anyone can copy this letter from Stellar and change it. " +
+      "Try that, and see what the contract says."
     : "This takes a letter that went on Stellar. Send a payment first.";
   // An amount is the only thing that can get another zero.
   for (const [index, element] of [...$("tricks").children].entries()) {

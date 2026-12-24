@@ -8,7 +8,7 @@ import { xdr } from "@stellar/stellar-sdk";
 import { type Deployment, sha256 } from "./deploy.ts";
 import { readHeaders, type SignedBlock, signedBlock } from "./dkim.ts";
 import type { LookUpKey } from "./keys.ts";
-import type { Letter, Reader } from "./letter.ts";
+import type { Letter, Reader, Step } from "./letter.ts";
 import { Limit } from "./limit.ts";
 import * as say from "./messages.ts";
 import type { Rounds } from "./rounds.ts";
@@ -89,7 +89,7 @@ export class Relay {
   }
 
   /** Does what a raw email asks for. Returns the emails to send in response. */
-  async handle(raw: Buffer): Promise<Answer> {
+  async handle(raw: Buffer, report?: (step: Step) => void): Promise<Answer> {
     // Never answer mail that is automatic, wasn't written to us, or may not be
     // from who it says.
     const signed = signedBlock(raw);
@@ -103,8 +103,10 @@ export class Relay {
     const email = { headers: signed.block, key, signature: signed.signature };
     const from = field(signed, "from").replace(/^.*<|>$/g, "");
     this.#limit.count(from.toLowerCase());
+    report?.("signed");
     try {
       const letter = await this.#reader.read(email, from);
+      letter.report = report;
       this.#store.setOwner(letter.order.account, from);
       const messages = await this.#carryOut(letter, from, field(signed, "subject"));
       return { messages, sealed: letter.sealed };
@@ -165,7 +167,9 @@ export class Relay {
     }
     // 80 random bits, in letters and digits that survive any mail app.
     const code = BigInt(`0x${randomBytes(10).toString("hex")}`).toString(36).padStart(16, "0");
-    await this.#call("mail", "hold", [await letter.approval(), bytes(sha256(code))]);
+    const approval = await letter.approval();
+    letter.report?.("sealed");
+    await this.#call("mail", "hold", [approval, bytes(sha256(code))]);
     const known = await this.#hasPaid(account, action[1]);
     return [{ to: from, ...say.askToConfirm(amount, to, code, known) }];
   }

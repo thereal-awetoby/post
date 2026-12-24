@@ -5,17 +5,19 @@ import type { Message } from "./messages.ts";
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
 
 const STYLE = {
-  desk: "padding:28px 12px;background:#060d24",
-  paper: "max-width:520px;margin:0 auto;padding:36px 32px 40px;background:#fbfaf5;color:#0b1433",
-  text: "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55",
-  title: "margin:0 0 18px;font:400 29px/1.18 Georgia,'Times New Roman',serif;letter-spacing:-0.01em",
+  desk: "padding:32px 12px 28px;background:#1546cf",
+  paper: "max-width:520px;margin:0 auto;padding:36px 32px 40px;background:#ffffff;color:#0a0a0b",
+  text:
+    "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;" +
+    "font-size:16px;line-height:1.55",
+  title: "margin:0 0 18px;font-size:28px;font-weight:600;line-height:1.15;letter-spacing:-0.025em",
   line: "margin:0 0 12px",
   button:
-    "display:inline-block;margin:16px 12px 0 0;padding:12px 22px;background:#0b1433;color:#ffffff;" +
+    "display:inline-block;margin:16px 12px 0 0;padding:12px 20px;background:#0a0a0b;color:#ffffff;" +
     "font-weight:600;text-decoration:none",
   row: "width:100%;margin-top:14px;border-collapse:collapse",
-  link: "color:#0b3fd1",
-  foot: "max-width:520px;margin:18px auto 0;color:#b9c6ec;font-size:13px",
+  link: "color:#1546cf",
+  foot: "max-width:520px;margin:18px auto 0;color:#dbe5ff;font-size:13px",
 };
 
 /** The wax seal, for letters about something that happened on Stellar. */

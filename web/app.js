@@ -4,9 +4,10 @@ import { $, button, clock, EXPLORER, link, percent, tag } from "./dom.js";
 import { showLetters, showSending } from "./letters.js";
 import { preview, setUpTricks, showEmail } from "./proof.js";
 import { showRound, showTime } from "./round.js";
-import { post, setRound } from "./scene.js";
+import { openStage, sendLetter } from "./stage.js";
 
 const REFRESH = 5_000;
+const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const STEPS = [
   "Balance",
   "Send 5 USDC to tunde@practice.test",
@@ -36,6 +37,8 @@ $("compose").addEventListener("submit", (event) => {
 });
 $("subject").addEventListener("input", showPreview);
 setUpTricks(ask);
+lightWords($("statement").querySelector("p"));
+openStage();
 
 await refresh(true);
 setInterval(refresh, REFRESH);
@@ -54,10 +57,19 @@ function guestAddress() {
   }
 }
 
-async function api(method, path, body) {
+/** Some answers come in lines: first the steps, as they happen, for `onStep`. */
+async function api(method, path, body, onStep) {
   try {
     const response = await fetch(path, { method, body });
-    return await response.json();
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let text = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return JSON.parse(text);
+      const lines = (text + value).split("\n");
+      text = lines.pop();
+      for (const line of lines) onStep(JSON.parse(line).step);
+    }
   } catch {
     return { error: "Can't reach the server. Check your connection and try again." };
   }
@@ -65,7 +77,7 @@ async function api(method, path, body) {
 
 function compose(subject) {
   $("subject").value = subject;
-  $("subject").focus();
+  $("subject").focus({ preventScroll: true });
   showPreview();
 }
 
@@ -77,13 +89,17 @@ async function send(subject) {
   if (waiting) return;
   busy(true);
   $("problem").hidden = true;
-  post($("compose"));
+  const letter = sendLetter($("compose").querySelector("button"));
   const sending = showSending(subject);
-  sending.scrollIntoView({ block: "nearest" });
+  sending.item.scrollIntoView({ block: "nearest" });
 
   const email = { address: guest, subject, after: newest() };
-  const answer = await api("POST", "/api/practice", JSON.stringify(email));
-  sending.remove();
+  const answer = await api("POST", "/api/practice", JSON.stringify(email), (step) => {
+    letter.reach(step);
+    sending.reach(step);
+  });
+  letter.arrive(!answer.error);
+  sending.item.remove();
   busy(false);
   if (answer.error) {
     $("problem").textContent = answer.error;
@@ -132,7 +148,7 @@ function showMailbox(box, old = false) {
   const arrived = box.letters.filter(({ time }) => time > newest());
   mailbox = { account: box.account, letters: [...arrived, ...mailbox.letters] };
   showLetters(mailbox.letters, { send, inspect, old });
-  showAccount(box.account);
+  showAccount(box.account, old);
   if (overview) showRound(overview, box.account);
   for (const [index, item] of [...$("steps").children].entries()) {
     item.classList.toggle("done", isDone(STEPS[index]));
@@ -141,7 +157,7 @@ function showMailbox(box, old = false) {
   if (answer) showEmail(answer.about);
 }
 
-/** Puts an earlier email back on the table. */
+/** Shows an earlier email in the section about the proof. */
 function inspect(about) {
   showEmail(about);
   $("proof").scrollIntoView();
@@ -158,31 +174,46 @@ function nextStep() {
   return STEPS.find((step) => !isDone(step));
 }
 
-function showAccount(account) {
+function showAccount(account, old) {
   $("explorer").hidden = !account;
-  if (!account) {
-    $("account").replaceChildren(
-      tag("p", "Your first email opens it, with 200 test dollars to try things with."),
-    );
-    return;
-  }
-  const positions = account.positions.map(({ days, amount, rate, closing, loan }) => {
-    if (loan) {
-      const back = `${loan.back} back at ${clock(loan.due * 1000)}`;
-      return tag("li", `${amount} lent at ${percent(rate)}, ${back}`);
-    }
-    return tag(
-      "li",
-      closing
-        ? `${amount} in the round that just closed. The rate comes in a moment`
-        : `${amount} on offer for ${days} days, at ${percent(rate)} or more`,
-    );
-  });
-  $("account").replaceChildren(
-    tag("p", [account.balance, tag("small", "USDC")], "balance"),
-    tag("ul", positions, "positions"),
+  $("standing").textContent = !account
+    ? "Your first email opens it, with 200 test dollars to try things with."
+    : account.positions.length
+      ? ""
+      : "Nothing is lent out at the moment.";
+  count($("amount").firstChild, Number(account?.balance.replaceAll(",", "") ?? 0), old);
+  const positions = account?.positions ?? [];
+  $("positions").replaceChildren(
+    ...positions.map(({ days, amount, rate, closing, loan }) => {
+      if (loan) {
+        const back = `${loan.back} back at ${clock(loan.due * 1000)}`;
+        return tag("li", `${amount} lent at ${percent(rate)}, ${back}`);
+      }
+      return tag(
+        "li",
+        closing
+          ? `${amount} in the round that just closed. The rate comes in a moment`
+          : `${amount} on offer for ${days} days, at ${percent(rate)} or more`,
+      );
+    }),
   );
-  $("explorer").href = `${EXPLORER}/contract/${account.account}`;
+  if (account) $("explorer").href = `${EXPLORER}/contract/${account.account}`;
+}
+
+/** Counts an amount up or down to its new value. */
+function count(element, to, now) {
+  const from = Number(element.dataset.value ?? 0);
+  if (to === from) return;
+  element.dataset.value = to;
+  const show = (value) => (element.textContent = CENTS.format(value));
+  if (now || matchMedia("(prefers-reduced-motion: reduce)").matches) return show(to);
+  const start = performance.now();
+  requestAnimationFrame(function next(time) {
+    if (Number(element.dataset.value) !== to) return;
+    const part = Math.min(1, Math.max(0, time - start) / 1100);
+    show(from + (to - from) * (1 - (1 - part) ** 4));
+    if (part < 1) requestAnimationFrame(next);
+  });
 }
 
 function showOverview(now) {
@@ -211,9 +242,17 @@ function showOverview(now) {
 function countDown() {
   if (!overview) return;
   const seconds = Math.max(0, Math.round(overview.closesAt - Date.now() / 1000));
-  const left = `closes in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  const part = Math.min(1, seconds / overview.roundSeconds);
-  $("closes").textContent = left;
-  showTime(part);
-  setRound(1 - part, `Lending round ${left}`);
+  showTime(seconds, overview.roundSeconds);
+}
+
+/** Each word lights up as it is scrolled past. The style sheet does the lighting. */
+function lightWords(paragraph) {
+  const words = paragraph.textContent.trim().split(/\s+/);
+  paragraph.replaceChildren(
+    ...words.flatMap((word, index) => {
+      const element = tag("span", word);
+      element.style.setProperty("--place", index / words.length);
+      return [element, " "];
+    }),
+  );
 }
