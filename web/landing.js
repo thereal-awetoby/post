@@ -40,7 +40,7 @@ async function refresh() {
   showRound(now);
   $("day").textContent = now.daySeconds;
   $("month").textContent = Math.round((30 * now.daySeconds) / 60);
-  $("write").classList.toggle("open", now.email);
+  $("write").hidden = !now.email;
   $("write").querySelector("a").href = `mailto:${now.payTo}?subject=Balance`;
   $("write").querySelector("a").textContent = now.payTo;
   $("contracts").replaceChildren(
