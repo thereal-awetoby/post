@@ -4,7 +4,7 @@ mod world;
 
 use post_mail::{Action, Payment};
 use soroban_sdk::{testutils::MockAuthInvoke, Address, IntoVal};
-use world::{call, hash, World, HOUR, ROUND, USD};
+use world::{call, hash, AsLetter, World, HOUR, ROUND, USD};
 
 const ADA: &str = "ada@mail.test";
 const TUNDE: &str = "tunde@mail.test";
@@ -16,7 +16,7 @@ fn a_first_payment_takes_two_emails() {
 
     let request = w.email(ADA, "Send 60.50 USDC to tunde@mail.test");
     let amount = 60 * USD + USD / 2;
-    assert_eq!(w.mail.read(&request).action, Action::Send(tunde.clone(), amount));
+    assert_eq!(w.mail.read(&request.letter()).action, Action::Send(tunde.clone(), amount));
     assert!(!w.send(&ada, &tunde, amount, &request), "goes through without asking");
 
     w.hold(&request, "k3v9x2mq").unwrap();

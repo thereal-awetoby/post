@@ -37,7 +37,7 @@ export function showRound(overview, account) {
 
   const time = $("round").querySelector(".time")?.getAttribute("stroke-dashoffset") ?? 0;
   const name = ({ who, kind }) =>
-    who === account?.account ? "You" : who === house ? "Our test borrower" : `Another ${kind}er`;
+    who === account?.account ? "You" : who === house ? "Test borrower" : `Another ${kind}er`;
   const wants = ({ amount, rate, kind }) =>
     `${amount} at ${percent(rate)} or ${kind === "lend" ? "more" : "less"}`;
   $("round").innerHTML = dial(shown, top, rate, lastRate, time);

@@ -4,20 +4,21 @@
 //! call through. It holds the mail providers' public keys, remembers which
 //! emails were used, and asks for a second email before the first payment to
 //! anyone new.
+//!
+//! An email arrives as a letter: sealed, as a proof of what it says, or open,
+//! as the email itself. The two lead to different accounts, because an open
+//! letter gives its writer's address away. All other rules are the same.
 #![no_std]
 
 mod error;
 mod keys;
+mod open;
+mod sealed;
 mod types;
 
 pub use error::Error;
-pub use types::{Action, Config, Email, Order, Payment};
+pub use types::{Action, Config, Email, Letter, Order, Payment, Recipient, Request, Sealed};
 
-use post_core::{
-    command::{self, Command},
-    mail::{self, AccountName},
-    rsa,
-};
 use soroban_sdk::{
     auth::{Context, ContractContext},
     contract, contractevent, contractimpl, symbol_short, vec, Address, Bytes, BytesN,
@@ -25,12 +26,13 @@ use soroban_sdk::{
 };
 use types::Key;
 
-const MAX_HEADERS: usize = 4096;
 const DAY: u64 = 24 * 60 * 60;
 /// How far a provider's clock may run ahead of the ledger's.
 const CLOCK_SKEW: u64 = 5 * 60;
 /// How long a payment waits for its confirm email.
 const CONFIRM_WINDOW: u64 = 60 * 60;
+/// After this long without a sign of the relay, everyone can do its job.
+const RELAY_GONE: u64 = 30 * DAY;
 
 const HOUR_IN_LEDGERS: u32 = 720;
 
@@ -58,6 +60,7 @@ impl Mail {
     /// hashes: the provider's domain, and its public key.
     pub fn __constructor(env: Env, config: Config, keys: Vec<(BytesN<32>, BytesN<32>)>) {
         env.storage().instance().set(&Key::Config, &config);
+        env.storage().instance().set(&Key::RelaySeen, &env.ledger().timestamp());
         for (domain, key) in keys {
             keys::add(&env, domain, key, env.ledger().timestamp());
         }
@@ -67,12 +70,12 @@ impl Mail {
         config(&env)
     }
 
-    /// The account that belongs to an email address. `name` is the SHA-256 of
-    /// the address, in lower case and, for Gmail, without dots or a `+tag`.
-    /// The answer is the same before and after the account is opened, so money
-    /// can be sent to it at any time.
+    /// The account with this name, which is a hash of its owner's address. For
+    /// sealed letters, a secret code goes into the hash: see `circuit/`. The
+    /// answer is the same before and after the account is opened, so money can
+    /// be sent to it at any time.
     pub fn address_of(env: Env, name: BytesN<32>) -> Address {
-        env.deployer().with_current_contract(name).deployed_address()
+        account_of(&env, &name)
     }
 
     /// Creates the account for an email address, if it isn't there yet. Anyone
@@ -88,21 +91,21 @@ impl Mail {
         account
     }
 
-    /// Checks an email and says what it asks for, without acting on it.
-    pub fn read(env: Env, email: Email) -> Result<Order, Error> {
-        read(&env, &email).map(|(order, _)| order)
+    /// Checks a letter and says what it asks for, without acting on it.
+    pub fn read(env: Env, letter: Letter) -> Result<Order, Error> {
+        read(&env, &letter).map(|(order, _)| order)
     }
 
-    /// Fails unless `email` comes from the owner of `account`, hasn't been used
+    /// Fails unless `letter` comes from the owner of `account`, hasn't been used
     /// and asks for exactly `calls`. Only the account itself can call this.
     pub fn check(
         env: Env,
         account: Address,
-        email: Email,
+        letter: Letter,
         calls: Vec<Context>,
     ) -> Result<(), Error> {
         account.require_auth();
-        let (order, id) = read(&env, &email)?;
+        let (order, id) = read(&env, &letter)?;
         if order.account != account {
             return Err(Error::NotTheOwner);
         }
@@ -147,10 +150,14 @@ impl Mail {
     /// when an email from the same owner says `Confirm <code>`.
     ///
     /// Only the relay can do this. Otherwise whoever tricked the owner's mail
-    /// app into sending the first email could pick the code as well.
-    pub fn hold(env: Env, email: Email, code_hash: BytesN<32>) -> Result<Payment, Error> {
-        config(&env).relay.require_auth();
-        let (order, id) = read(&env, &email)?;
+    /// app into sending the first email could pick the code as well. But once
+    /// the relay is gone, everyone can, so that no money gets stuck.
+    pub fn hold(env: Env, letter: Letter, code_hash: BytesN<32>) -> Result<Payment, Error> {
+        let seen: u64 = env.storage().instance().get(&Key::RelaySeen).unwrap();
+        if env.ledger().timestamp() <= seen + RELAY_GONE {
+            config(&env).relay.require_auth();
+        }
+        let (order, id) = read(&env, &letter)?;
         let Action::Send(to, amount) = order.action else {
             return Err(Error::NothingToApprove);
         };
@@ -163,6 +170,12 @@ impl Mail {
         storage.extend_ttl(&key, 2 * HOUR_IN_LEDGERS, 2 * HOUR_IN_LEDGERS);
         Held { account: order.account, to, amount }.publish(&env);
         Ok(payment)
+    }
+
+    /// The relay calls this every day to show that it is still there.
+    pub fn check_in(env: Env) {
+        config(&env).relay.require_auth();
+        env.storage().instance().set(&Key::RelaySeen, &env.ledger().timestamp());
     }
 
     /// The payment that a confirm code would release.
@@ -211,76 +224,46 @@ fn config(env: &Env) -> Config {
     env.storage().instance().get(&Key::Config).unwrap()
 }
 
-/// Returns what the email asks for, and an ID that is unique to the message.
-fn read(env: &Env, email: &Email) -> Result<(Order, BytesN<32>), Error> {
-    let mut buffer = [0; MAX_HEADERS];
-    let length = email.headers.len() as usize;
-    let headers = buffer.get_mut(..length).ok_or(Error::Malformed)?;
-    email.headers.copy_into_slice(headers);
-    let mail = mail::read(headers)?;
-
-    let now = env.ledger().timestamp();
-    if mail.signed_at + DAY < now || mail.signed_at > now + CLOCK_SKEW {
-        return Err(Error::Expired);
-    }
+/// Returns what the letter asks for, and an ID that is unique to the email.
+fn read(env: &Env, letter: &Letter) -> Result<(Order, BytesN<32>), Error> {
     let config = config(env);
-    let to_us = mail.to.len() == config.pay_to.len() as usize
-        && mail.to.iter().zip(config.pay_to.iter()).all(|(a, b)| a.to_ascii_lowercase() == b);
-    if !to_us {
-        return Err(Error::NotToUs);
-    }
-
-    let key_hash = env.crypto().sha256(&email.key.clone().into()).to_bytes();
-    if !keys::is_trusted(env, &hash_lowercase(env, mail.domain), &key_hash) {
-        return Err(Error::UnknownKey);
-    }
-    let digest = env.crypto().sha256(&email.headers).to_array();
-    if !rsa::verify(&email.key.to_array(), &email.signature.to_array(), &digest) {
-        return Err(Error::BadSignature);
-    }
-
-    let sender = AccountName::new(mail.from)?;
-    let name = hash_of(env, &sender);
-    let account = env.deployer().with_current_contract(name.clone()).deployed_address();
-    let action = match command::parse(mail.subject).ok_or(Error::NotACommand)? {
-        Command::Balance => Action::Balance,
-        Command::Cancel => Action::Cancel,
-        Command::Send { amount, to } => Action::Send(recipient(env, to)?, amount),
-        Command::Lend { amount, days, min_rate } => Action::Lend(days, amount, min_rate),
-        Command::Confirm { code } => Action::Confirm(hash_lowercase(env, code)),
+    let (order, id) = match letter {
+        Letter::Open(email) => open::read(env, &config, email)?,
+        Letter::Sealed(sealed) => sealed::read(env, &config, sealed)?,
     };
-
-    let mut id = Bytes::from_slice(env, sender.as_bytes());
-    id.push_back(b' ');
-    id.extend_from_slice(mail.message_id);
-    let id = env.crypto().sha256(&id).to_bytes();
     if env.storage().temporary().has(&Key::Used(id.clone())) {
         return Err(Error::AlreadyUsed);
     }
-    Ok((Order { name, account, action }, id))
+    Ok((order, id))
 }
 
-fn hash_of(env: &Env, name: &AccountName) -> BytesN<32> {
-    env.crypto().sha256(&Bytes::from_slice(env, name.as_bytes())).to_bytes()
+fn check_time(env: &Env, signed_at: u64) -> Result<(), Error> {
+    let now = env.ledger().timestamp();
+    if signed_at + DAY < now || signed_at > now + CLOCK_SKEW {
+        return Err(Error::Expired);
+    }
+    Ok(())
 }
 
-/// Money can go to an email address at a provider we support, since its owner
-/// could not use it otherwise, or to any Stellar address.
-fn recipient(env: &Env, to: &[u8]) -> Result<Address, Error> {
-    let Some(at) = to.iter().position(|&b| b == b'@') else {
-        let looks_right = to.len() == 56
-            && matches!(to[0], b'G' | b'C')
-            && to.iter().all(|b| b.is_ascii_uppercase() || (b'2'..=b'7').contains(b));
-        if !looks_right {
-            return Err(Error::BadAddress);
-        }
-        return Ok(Address::from_string_bytes(&Bytes::from_slice(env, to)));
-    };
-    let name = AccountName::new(to)?;
-    if !keys::has_any(env, &hash_lowercase(env, &to[at + 1..])) {
+/// Fails unless this is a key that the provider signs with.
+fn check_provider(env: &Env, domain: &[u8], key: &BytesN<256>) -> Result<(), Error> {
+    let key_hash = env.crypto().sha256(key.as_ref()).to_bytes();
+    if !keys::is_trusted(env, &hash_lowercase(env, domain), &key_hash) {
+        return Err(Error::UnknownKey);
+    }
+    Ok(())
+}
+
+/// Fails if nobody at this provider could use an account.
+fn supports(env: &Env, domain: &[u8]) -> Result<(), Error> {
+    if !keys::has_any(env, &hash_lowercase(env, domain)) {
         return Err(Error::UnknownProvider);
     }
-    Ok(env.deployer().with_current_contract(hash_of(env, &name)).deployed_address())
+    Ok(())
+}
+
+fn account_of(env: &Env, name: &BytesN<32>) -> Address {
+    env.deployer().with_current_contract(name.clone()).deployed_address()
 }
 
 /// Emails older than a day are refused, so remembering one for two is enough,

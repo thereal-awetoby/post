@@ -1,0 +1,270 @@
+// Seals letters: turns a signed email into a proof of what it asks for, and of
+// nothing else about it. The email stays here. circuit/ says what gets proven.
+
+import { readFileSync } from "node:fs";
+import { Noir } from "@noir-lang/noir_js";
+import { StrKey, type xdr } from "@stellar/stellar-sdk";
+import { poseidon2Hash } from "@zkpassport/poseidon2";
+import { sha256, USD } from "./deploy.ts";
+import type { Email, Letter, Order, Reader } from "./letter.ts";
+import type { Prover } from "./prover.ts";
+import { address, bytes, record, Refused, type Stellar, u32, u64, variant } from "./stellar.ts";
+
+/** What the ledger gets to see, as in the mail contract. Bytes are in hex. */
+export interface Sealed {
+  proof: string;
+  /** The sender's mail provider: its public key, and its domain. */
+  key: string;
+  domain: string;
+  signed_at: number;
+  /** The name of the sender's account. */
+  name: string;
+  /** Only this email has it. */
+  id: string;
+  request: Request;
+}
+
+/** Amounts are in cents, rates in hundredths of a percent. */
+type Request =
+  | ["Cancel"]
+  | ["Send", ["Email", string, string] | ["Stellar", string], number]
+  | ["Lend", number, number, number]
+  | ["Confirm", string]
+  // Approves nothing, so it is never proven, and the contract doesn't know it.
+  | ["Balance"];
+
+/** What the circuit returns, as numbers in text. */
+interface Facts {
+  account: string;
+  id: string;
+  signed_at: string;
+  order: string[];
+}
+
+const MAX_BLOCK = 1024;
+const MAX_ADDRESS = 62;
+/** Letters in one of the circuit's numbers. */
+const WORD = 31;
+/** What each hash is for, as in circuit/src/account.nr. */
+const [SECRET, CODE] = [1n, 2n];
+
+/** The mail contract's error for what the circuit says when it refuses. */
+const ERRORS: Record<string, number> = {
+  "unusual name": 101,
+  copied: 104,
+  "bad address": 105,
+  "not to us": 109,
+  "not a command": 120,
+  "too long": 120,
+};
+
+export class Sealer implements Reader {
+  readonly #circuit = new Noir(JSON.parse(readFileSync("circuit/letter.json", "utf8")));
+  readonly #stellar: Stellar;
+  readonly #mail: string;
+  readonly #payTo: string;
+  readonly #prover: Prover;
+  readonly #secret: bigint;
+
+  /** `secret` is what the codes of all accounts are made from. */
+  constructor(stellar: Stellar, mail: string, payTo: string, prover: Prover, secret: Buffer) {
+    this.#stellar = stellar;
+    this.#mail = mail;
+    this.#payTo = payTo;
+    this.#prover = prover;
+    this.#secret = toNumber(secret);
+  }
+
+  async read(email: Email, from: string): Promise<Letter> {
+    // The circuit takes any key. Which ones count is up to the contract.
+    const domain = from.toLowerCase().replace(/^.*@/, "");
+    const trusted = await this.#ask("is_key_hash_valid", sha256(domain), sha256(email.key));
+    if (!trusted) throw new Refused("unknown key", [107]);
+
+    const { facts, witness } = await this.#execute(email, from);
+    const request = toRequest(facts.order.map(BigInt));
+    const name = toBytes(BigInt(facts.account));
+    const [account, action] = await Promise.all([this.#accountOf(name), this.#actionOf(request)]);
+    const unproven = {
+      key: email.key.toString("hex"),
+      domain,
+      signed_at: Number(facts.signed_at),
+      name: name.toString("hex"),
+      id: toBytes(BigInt(facts.id)).toString("hex"),
+      request,
+    };
+    return new SealedLetter({ name, account, action }, unproven, () => this.#prover.prove(witness));
+  }
+
+  /** Runs the circuit, which finds out whether the email can be proven. */
+  async #execute(email: Email, from: string) {
+    if (email.headers.length > MAX_BLOCK || from.length > MAX_ADDRESS) throw refusal("too long");
+    try {
+      const inputs = toInputs(email, from, this.#payTo, this.#secret);
+      const { witness, returnValue } = await this.#circuit.execute(inputs);
+      return { witness, facts: returnValue as unknown as Facts };
+    } catch (error) {
+      const reason = /^Circuit execution failed: (.*)|^Cannot satisfy constraint/.exec(
+        (error as Error).message,
+      );
+      throw reason ? refusal(reason[1] ?? "malformed") : error;
+    }
+  }
+
+  #accountOf(name: Buffer): Promise<string> {
+    return this.#ask("address_of", name);
+  }
+
+  #ask(name: string, ...args: Buffer[]) {
+    return this.#stellar.read(this.#mail, name, ...args.map(bytes));
+  }
+
+  async #actionOf(request: Request): Promise<Order["action"]> {
+    switch (request[0]) {
+      case "Send": {
+        const [, [kind, to, domain], cents] = request;
+        if (kind === "Email") {
+          // The contract would refuse it too, but couldn't say what is wrong.
+          if (/[^a-z0-9.-]/.test(domain)) throw refusal("not a command");
+          return ["Send", await this.#accountOf(Buffer.from(to, "hex")), units(cents)];
+        }
+        const exists = StrKey.isValidContract(to) || StrKey.isValidEd25519PublicKey(to);
+        if (!exists) throw refusal("bad address");
+        return ["Send", to, units(cents)];
+      }
+      case "Lend": {
+        const [, days, cents, minRate] = request;
+        return ["Lend", days, units(cents), minRate];
+      }
+      case "Confirm":
+        return ["Confirm", sha256(Buffer.from(request[1], "hex"))];
+      default:
+        return request;
+    }
+  }
+}
+
+class SealedLetter implements Letter {
+  readonly order: Order;
+  sealed?: Sealed;
+  readonly #unproven: Omit<Sealed, "proof">;
+  readonly #prove: () => Promise<Buffer>;
+
+  constructor(order: Order, unproven: Omit<Sealed, "proof">, prove: () => Promise<Buffer>) {
+    this.order = order;
+    this.#unproven = unproven;
+    this.#prove = prove;
+  }
+
+  async approval(): Promise<xdr.ScVal> {
+    this.sealed ??= { ...this.#unproven, proof: (await this.#prove()).toString("hex") };
+    return toScVal(this.sealed);
+  }
+}
+
+/** What the circuit takes: see `main` in circuit/src/main.nr. */
+export function toInputs(email: Email, from: string, payTo: string, secret: bigint) {
+  const { headers, key, signature } = email;
+  const modulus = toNumber(key);
+  return {
+    block: [...Buffer.concat([headers], MAX_BLOCK)],
+    length: headers.length,
+    signature: split(toNumber(signature), 120n, 18),
+    modulus: split(modulus, 120n, 18),
+    // Lets the circuit divide by the modulus.
+    reduction: split((1n << 4102n) / modulus, 120n, 18),
+    code: toHex(poseidon2Hash([CODE, secret, ...words(normal(from))])),
+    secret: toHex(secret),
+    key: split(modulus, 240n, 9),
+    pay_to: words(payTo).map(toHex),
+    secret_commitment: toHex(poseidon2Hash([SECRET, secret])),
+  };
+}
+
+/** What the mail contract has to know about the secret. */
+export const commitment = (secret: Buffer) =>
+  toBytes(poseidon2Hash([SECRET, toNumber(secret)]));
+
+export function toScVal(letter: Sealed): xdr.ScVal {
+  return variant(
+    "Sealed",
+    record({
+      proof: hex(letter.proof),
+      key: hex(letter.key),
+      domain: bytes(Buffer.from(letter.domain)),
+      signed_at: u64(BigInt(letter.signed_at)),
+      name: hex(letter.name),
+      id: hex(letter.id),
+      request: requestToScVal(letter.request),
+    }),
+  );
+}
+
+function requestToScVal(request: Request): xdr.ScVal {
+  switch (request[0]) {
+    case "Send": {
+      const [, to, cents] = request;
+      const recipient =
+        to[0] === "Email"
+          ? variant("Email", hex(to[1]), bytes(Buffer.from(to[2])))
+          : variant("Stellar", address(to[1]));
+      return variant("Send", recipient, u32(cents));
+    }
+    case "Lend": {
+      const [, days, cents, minRate] = request;
+      return variant("Lend", u32(days), u32(cents), u32(minRate));
+    }
+    case "Confirm":
+      return variant("Confirm", hex(request[1]));
+    default:
+      return variant(request[0]);
+  }
+}
+
+/** Takes the six numbers that the circuit describes an order with. */
+function toRequest([kind, amount, a, b, half, otherHalf]: bigint[]): Request {
+  const cents = Number(amount);
+  switch (kind) {
+    case 1n:
+      return ["Cancel"];
+    case 2n:
+      if (!half) return ["Send", ["Email", toBytes(a).toString("hex"), toText(b)], cents];
+      return ["Send", ["Stellar", `${toBytes(half, 28)}${toBytes(otherHalf, 28)}`], cents];
+    case 3n:
+      return ["Lend", Number(a), cents, Number(b)];
+    case 4n:
+      return ["Confirm", toBytes(amount, 16).toString("hex")];
+    default:
+      return ["Balance"];
+  }
+}
+
+/** The form of an address that names its account: see `Address` in the circuit. */
+function normal(address: string): string {
+  const [local, domain] = address.toLowerCase().split("@");
+  const plain = domain === "gmail.com" ? local.replace(/\+.*/, "").replaceAll(".", "") : local;
+  return `${plain}@${domain}`;
+}
+
+const refusal = (reason: string) =>
+  new Refused(reason, reason in ERRORS ? [ERRORS[reason]] : []);
+const units = (cents: number) => (BigInt(cents) * USD) / 100n;
+const hex = (value: string) => bytes(Buffer.from(value, "hex"));
+
+const toHex = (value: bigint) => `0x${value.toString(16)}`;
+const toNumber = (value: Buffer) => BigInt(`0x${value.toString("hex")}`);
+const toBytes = (value: bigint, length = 32) =>
+  Buffer.from(value.toString(16).padStart(2 * length, "0"), "hex");
+const toText = (value: bigint) => toBytes(value, WORD).toString("latin1").replace(/\0+$/, "");
+
+/** An address as the two numbers that the circuit takes it for. */
+function words(address: string): bigint[] {
+  const padded = Buffer.concat([Buffer.from(address, "latin1")], MAX_ADDRESS);
+  return [padded.subarray(0, WORD), padded.subarray(WORD)].map(toNumber);
+}
+
+/** Cuts a number into parts of so many bits, lowest first. */
+function split(value: bigint, bits: bigint, count: number): string[] {
+  const part = (_: unknown, i: number) => (value >> (bits * BigInt(i))) & ((1n << bits) - 1n);
+  return Array.from({ length: count }, part).map(toHex);
+}

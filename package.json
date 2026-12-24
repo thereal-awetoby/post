@@ -7,19 +7,29 @@
   },
   "scripts": {
     "demo": "node demo/run.ts",
-    "start": "node --env-file=.env server/main.ts",
+    "start": "node --liftoff-only --env-file=.env server/main.ts",
     "deploy": "node server/setup.ts",
-    "test": "node --test \"test/*.test.ts\"",
+    "test": "node --test --test-force-exit \"test/*.test.ts\"",
     "check": "tsc"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^17.4.0"
+    "@noir-lang/noir_js": "1.0.0",
+    "@stellar/stellar-sdk": "^17.4.0",
+    "@zkpassport/poseidon2": "^0.6.2",
+    "imapflow": "^2.15.2",
+    "nodemailer": "^11.1.0"
   },
   "overrides": {
-    "axios": "^1.20.1"
+    "axios": "^1.20.1",
+    "hoodiecrow-imap": {
+      "nodemailer": "$nodemailer",
+      "smtp-server": "$smtp-server"
+    }
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "hoodiecrow-imap": "^3.3.1",
+    "smtp-server": "^3.23.1",
     "typescript": "^7.1.2"
   }
 }

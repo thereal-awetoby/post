@@ -1,0 +1,13 @@
+[package]
+name = "post-seal"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+ultrahonk_soroban_verifier = "=0.2.0-beta.1"

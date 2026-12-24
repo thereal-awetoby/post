@@ -2,15 +2,16 @@
 // What people write here is signed by our own test provider and then handled
 // exactly like real email.
 
-import { Limit, Refusal } from "./limit.ts";
+import { Refusal } from "./limit.ts";
 import type { Message } from "./messages.ts";
 import type { Provider } from "./provider.ts";
 import type { Relay } from "./relay.ts";
+import type { Sealed } from "./seal.ts";
 
 export interface Letter extends Omit<Message, "to"> {
   time: number;
-  /** The email this answers: its subject, and its headers as they were sent. */
-  about?: { subject: string; original: string };
+  /** The email this answers: its subject, its headers, and what the ledger saw. */
+  about?: { subject: string; original: string; sealed?: Sealed };
 }
 
 type Holdings = ReturnType<Relay["holdings"]>;
@@ -23,7 +24,6 @@ export class Practice {
   readonly #provider: Provider;
   readonly #relay: Relay;
   readonly #payTo: string;
-  readonly #limit = new Limit(30, 600);
   readonly #boxes = new Map<string, Letter[]>();
   readonly #holdings = new Map<string, { read: Holdings; time: number }>();
 
@@ -48,12 +48,11 @@ export class Practice {
     if (!subject.trim() || subject.length > 200 || !/^[ -~]*$/.test(subject)) {
       throw new Refusal("Write a subject of up to 200 plain letters.");
     }
-    this.#limit.count(from);
     const raw = this.#provider.write(from, this.#payTo, subject);
     const [original] = raw.toString("latin1").replaceAll("\r\n", "\n").split("\n\n");
-    const messages = await this.#relay.handle(raw);
+    const { messages, sealed } = await this.#relay.handle(raw);
     // Practice emails never reach real inboxes, or anyone could use us for spam.
-    this.deliver(messages.filter(({ to }) => to === from), { subject, original });
+    this.deliver(messages.filter(({ to }) => to === from), { subject, original, sealed });
     this.deliver(messages.filter(({ to }) => to !== from && this.isOurs(to)));
   }
 
@@ -66,11 +65,12 @@ export class Practice {
     }
   }
 
-  /** What the page shows a guest: their letters, and what is in their account. */
-  async read(address: string) {
+  /** A guest's letters since `after`, and what is in their account now. */
+  async read(address: string, after: number) {
     if (!this.isGuest(address)) return { letters: [], account: null };
     const account = await this.#look(address);
-    return { letters: this.#boxes.get(address) ?? [], account };
+    const letters = (this.#boxes.get(address) ?? []).filter(({ time }) => time > after);
+    return { letters, account };
   }
 
   /** Pages ask every few seconds, which is more often than we want to ask Stellar. */

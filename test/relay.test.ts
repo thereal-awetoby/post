@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, xdr } from "@stellar/stellar-sdk";
+import type { Deployment } from "../server/deploy.ts";
+import type { Reader } from "../server/letter.ts";
 import { Provider } from "../server/provider.ts";
 import { Relay } from "../server/relay.ts";
 import type { Rounds } from "../server/rounds.ts";
@@ -8,7 +10,10 @@ import { Refused, type Stellar } from "../server/stellar.ts";
 import { Store } from "../server/store.ts";
 
 const provider = Provider.generate("mail.test");
-const contracts = { mail: "mail", auction: "auction", faucet: "faucet", usd: "usd", fund: "fund" };
+const deployment = {
+  payTo: "pay@post.test",
+  contracts: { mail: "mail", auction: "auction", faucet: "faucet", usd: "usd" },
+};
 const [ADA, TUNDE] = [Keypair.random().publicKey(), Keypair.random().publicKey()];
 
 /** A relay whose contracts answer as told. Records the calls it makes. */
@@ -16,7 +21,7 @@ function relay(answers: Record<string, unknown>) {
   const calls: string[] = [];
   const answer = (name: string) => {
     const value = answers[name];
-    if (typeof value === "number") throw refused(value);
+    if (typeof value === "number") throw new Refused("", [value]);
     return value;
   };
   const stellar = {
@@ -27,24 +32,22 @@ function relay(answers: Record<string, unknown>) {
       return { hash: "abc", result: answer(name) };
     },
   };
+  const letter = { approval: async () => "letter" };
+  const reader = { read: async () => ({ ...letter, order: answer("read") }) };
   const rounds = { closesIn: () => 60, refresh: async () => {}, positions: () => [] };
   const subject = new Relay(
     stellar as unknown as Stellar,
-    { contracts } as any,
+    deployment as unknown as Deployment,
     async () => provider.key,
+    reader as unknown as Reader,
     new Store(),
     rounds as unknown as Rounds,
   );
   return {
     calls,
-    handle: (raw: Buffer) => subject.handle(raw),
-    refusalOf: (raw: Buffer) => subject.refusalOf(raw),
+    handle: async (raw: Buffer) => (await subject.handle(raw)).messages,
+    refusalOf: () => subject.refusalOf(xdr.ScVal.scvVoid()),
   };
-}
-
-function refused(code: number) {
-  const topics = [{ type: "scvError", error: { type: "sceContract", contractCode: code } }];
-  return new Refused({ error: "", events: [{ event: { body: { v0: { topics } } } }] } as any);
 }
 
 const order = (...action: unknown[]) => ({ name: Buffer.alloc(32), account: ADA, action });
@@ -68,6 +71,13 @@ test("doesn't answer automatic mail", async () => {
   }
   const typed = Buffer.from(`Auto-Submitted: no\r\n${write("Balance")}`);
   assert.equal((await handle(typed)).length, 1);
+});
+
+test("doesn't answer mail that was written to someone else", async () => {
+  const { handle } = relay({ read: order("Balance"), balance: 0n });
+  const write = (to: string) => provider.write("ada@mail.test", to, "Balance");
+  assert.deepEqual(await handle(write("tunde@mail.test")), []);
+  assert.equal((await handle(write("Post <Pay@Post.test>"))).length, 1);
 });
 
 test("asks the sender, and nobody else, to confirm a first payment", async () => {
@@ -108,12 +118,7 @@ test("explains a refusal, but stays quiet about an email it saw before", async (
   assert.deepEqual(await relay({ read: 111 }).handle(write("Balance")), []);
 });
 
-test("passes on what the contract says about an email", async () => {
-  assert.equal(await relay({ read: 111 }).refusalOf(write("Balance")), 111);
-  assert.equal(await relay({ read: order("Balance") }).refusalOf(write("Balance")), null);
-  // Not something the contract could look at.
-  const { refusalOf } = relay({ read: order("Balance") });
-  assert.equal(await refusalOf(Buffer.from("From: ada@mail.test\r\n\r\n")), 0);
-  const cut = write("Balance").toString().replace(/b=\S+/, "b=AAAA");
-  assert.equal(await refusalOf(Buffer.from(cut)), 0);
+test("passes on what the contract says about a letter", async () => {
+  assert.equal(await relay({ read: 111 }).refusalOf(), 111);
+  assert.equal(await relay({ read: order("Balance") }).refusalOf(), null);
 });

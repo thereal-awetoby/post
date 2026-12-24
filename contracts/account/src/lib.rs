@@ -16,8 +16,8 @@ const MAIL: Symbol = symbol_short!("mail");
 
 #[contractclient(name = "MailClient")]
 pub trait Mail {
-    /// Fails unless `email` asks for exactly these calls.
-    fn check(env: Env, account: Address, email: Val, calls: Vec<Context>);
+    /// Fails unless `letter` asks for exactly these calls.
+    fn check(env: Env, account: Address, letter: Val, calls: Vec<Context>);
 }
 
 #[contract]
@@ -41,11 +41,11 @@ impl CustomAccountInterface for Account {
     fn __check_auth(
         env: Env,
         _payload: Hash<32>,
-        email: Val,
+        letter: Val,
         calls: Vec<Context>,
     ) -> Result<(), Error> {
         let mail: Address = env.storage().instance().get(&MAIL).unwrap();
-        MailClient::new(&env, &mail).check(&env.current_contract_address(), &email, &calls);
+        MailClient::new(&env, &mail).check(&env.current_contract_address(), &letter, &calls);
         Ok(())
     }
 }

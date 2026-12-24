@@ -8,18 +8,21 @@ import { Keypair } from "@stellar/stellar-sdk";
 import type { Deployment } from "./deploy.ts";
 import { lookUpKey } from "./keys.ts";
 import { Limit, Refusal } from "./limit.ts";
-import { Mailer } from "./mailer.ts";
+import { Mailbox } from "./mailbox.ts";
 import { dollars, type Message } from "./messages.ts";
 import { Practice } from "./practice.ts";
+import { Prover } from "./prover.ts";
 import { Provider } from "./provider.ts";
 import { Relay } from "./relay.ts";
 import { Rounds } from "./rounds.ts";
+import { Sealer, toScVal } from "./seal.ts";
 import { Stellar } from "./stellar.ts";
 import { Store } from "./store.ts";
 
 const PRACTICE_DOMAIN = "practice.test";
 const TICK = 5_000;
-const LARGEST_EMAIL = 1_000_000;
+const DAY = 24 * 60 * 60 * 1000;
+const LARGEST_REQUEST = 1_000_000;
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -37,26 +40,32 @@ const connect = (secret = "") =>
 const provider = Provider.restore(PRACTICE_DOMAIN, env.PRACTICE_KEY ?? "");
 const store = new Store("data/owners.json");
 const rounds = new Rounds(connect(env.BORROWER_SECRET), deployment, store);
+const stellar = connect(env.OPERATOR_SECRET);
+const sealer = new Sealer(
+  stellar,
+  deployment.contracts.mail,
+  deployment.payTo,
+  await Prover.install(),
+  Buffer.from(env.ACCOUNT_SECRET ?? "", "hex"),
+);
 const relay = new Relay(
-  connect(env.OPERATOR_SECRET),
+  stellar,
   deployment,
   async (domain, selector) =>
     domain === PRACTICE_DOMAIN ? provider.key : lookUpKey(domain, selector),
+  sealer,
   store,
   rounds,
 );
 const practice = new Practice(provider, relay, deployment.payTo);
-const handIns = new Limit(600, 600);
-/** Real email works once both of these are set. */
-const mailer =
-  env.RESEND_API_KEY && env.RESEND_WEBHOOK_SECRET
-    ? new Mailer(env.RESEND_API_KEY, env.RESEND_WEBHOOK_SECRET, deployment.payTo)
-    : null;
+const tries = new Limit(600, 600);
+/** Real email works once this is set. */
+const mailbox = env.MAIL_PASSWORD ? new Mailbox(deployment.payTo, env.MAIL_PASSWORD) : null;
 
 async function deliver(messages: Message[]) {
   practice.deliver(messages.filter(({ to }) => practice.isOurs(to)));
   for (const message of messages.filter(({ to }) => !practice.isOurs(to))) {
-    await mailer?.send(message).catch((error) => console.error(error));
+    await mailbox?.send(message).catch((error) => console.error(error));
   }
 }
 
@@ -64,46 +73,32 @@ const routes: Record<string, (request: IncomingMessage, url: URL) => Promise<unk
   "GET /api/overview": async () => ({
     ...rounds.overview(),
     payTo: deployment.payTo,
-    email: mailer !== null,
+    email: mailbox !== null,
     contracts: deployment.contracts,
     daySeconds: deployment.daySeconds,
     roundSeconds: deployment.roundSeconds,
   }),
 
-  "GET /api/practice": async (_, url) => practice.read(url.searchParams.get("address") ?? ""),
+  "GET /api/practice": async (_, { searchParams: query }) =>
+    practice.read(query.get("address") ?? "", Number(query.get("after"))),
 
   "POST /api/practice": async (request) => {
-    const { address, subject } = JSON.parse(await body(request));
+    const { address, subject, after } = JSON.parse(await body(request));
     await practice.write(String(address), String(subject));
-    return practice.read(String(address));
+    return practice.read(String(address), Number(after));
   },
 
-  /** A signed email, handed over by whoever has it. Answers go to its sender. */
-  "POST /api/email": async (request) => {
-    handIns.count("anyone");
-    const raw = await bytes(request);
-    const refused = await relay.refusalOf(raw);
-    if (refused !== null) return { refused };
-    const messages = await relay.handle(raw);
-    if (!messages.length) throw new Refusal("We don't answer mail that nobody typed.");
-    await deliver(messages);
-    // The answer itself may hold a confirm code, which only the sender may see.
-    return { subject: messages[0].subject.replace(/^Confirm .*/, "Check your email to confirm") };
-  },
-
-  "POST /api/resend": async (request) => {
+  /** Asks the mail contract about a sealed letter, whatever became of it. */
+  "POST /api/letter": async (request) => {
+    tries.count("anyone");
     const text = await body(request);
-    if (!mailer?.isAuthentic(request.headers, text)) throw new Refusal("Not from Resend.");
-    const event = JSON.parse(text);
-    if (event.type === "email.received") {
-      // Answer right away; the work takes a few seconds.
-      mailer
-        .fetchRaw(event.data.email_id)
-        .then((raw) => relay.handle(raw))
-        .then(deliver)
-        .catch((error) => console.error(error));
+    let letter: ReturnType<typeof toScVal>;
+    try {
+      letter = toScVal(JSON.parse(text));
+    } catch {
+      throw new Refusal("That isn't a sealed letter.");
     }
-    return {};
+    return { refused: await relay.refusalOf(letter) };
   },
 };
 
@@ -120,6 +115,17 @@ createServer(async (request, response) => {
   }
 }).listen(env.PORT ?? 3000, () => console.log(`http://localhost:${env.PORT ?? 3000}`));
 
+mailbox?.watch((headers) =>
+  relay
+    .handle(headers)
+    .then(({ messages }) => deliver(messages))
+    .catch((error) => console.error(error)),
+);
+
+const checkIn = () => relay.checkIn().catch((error) => console.error(error));
+setInterval(checkIn, DAY);
+checkIn();
+
 for (;;) {
   await rounds
     .tick()
@@ -128,19 +134,15 @@ for (;;) {
   await new Promise((resolve) => setTimeout(resolve, TICK));
 }
 
-async function bytes(request: IncomingMessage): Promise<Buffer> {
+async function body(request: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > LARGEST_EMAIL) throw new Refusal("That email is too large.");
+    if (size > LARGEST_REQUEST) throw new Refusal("That is too large.");
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks);
-}
-
-async function body(request: IncomingMessage) {
-  return (await bytes(request)).toString();
+  return Buffer.concat(chunks).toString();
 }
 
 function json(response: ServerResponse, status: number, data: unknown) {
