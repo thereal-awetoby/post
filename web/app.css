@@ -543,11 +543,16 @@ main > section {
 }
 
 [data-view="lending"] .lending {
-  --unit: calc(max(100cqw, 142cqh) / 19.6);
+  --unit: calc(max(100cqw, 136cqh) / 19.6);
   --dial: min(calc(var(--unit) * 7.6), 88cqw);
   container-type: size;
+  overflow: hidden auto;
   background: #000;
   color: #fff;
+}
+
+#round {
+  padding-bottom: 1.5rem;
 }
 
 /* The form next to it says the same. */
@@ -940,8 +945,12 @@ main > section {
     width: 5.5rem;
   }
 
+  /* As high as its list of offers needs. */
   [data-view="lending"] .lending {
-    height: 35rem;
+    --unit: max(100vw / 19.6, 2.4rem);
+    --dial: min(calc(var(--unit) * 7.6), 88vw);
+    container-type: normal;
+    overflow: clip;
   }
 
   #offer {
