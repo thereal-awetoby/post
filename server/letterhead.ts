@@ -5,20 +5,25 @@ import type { Message } from "./messages.ts";
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
 
 const STYLE = {
-  desk: "padding:32px 12px 28px;background:#1546cf",
-  paper: "max-width:520px;margin:0 auto;padding:36px 32px 40px;background:#ffffff;color:#0a0a0b",
+  // Dark mode turns every colour around, so there is only one, on the buttons.
+  desk: "padding:8px 0 20px",
+  paper:
+    "max-width:520px;margin:0 auto;padding:32px 28px 34px;border-radius:28px;" +
+    "background:#eff1f5;color:#0a0a0b",
   text:
     "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;" +
     "font-size:16px;line-height:1.55",
-  title: "margin:0 0 18px;font-size:28px;font-weight:600;line-height:1.15;letter-spacing:-0.025em",
+  title:
+    "margin:0 0 16px;font-size:24px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;" +
+    "word-break:break-word",
   line: "margin:0 0 12px",
   keep: "margin:28px 0 0;font-size:13px;color:#62646c;word-break:break-word",
   button:
-    "display:inline-block;margin:16px 12px 0 0;padding:12px 20px;background:#0a0a0b;color:#ffffff;" +
-    "font-weight:600;text-decoration:none",
+    "display:inline-block;margin:16px 10px 0 0;padding:13px 24px;border-radius:99px;" +
+    "background:#0b57d0;color:#ffffff;font-weight:600;text-decoration:none",
   row: "width:100%;margin-top:14px;border-collapse:collapse",
-  link: "color:#1546cf",
-  foot: "max-width:520px;margin:18px auto 0;color:#dbe5ff;font-size:13px",
+  link: "color:#0b57d0",
+  foot: "max-width:520px;margin:16px auto 0;padding:0 28px;color:#62646c;font-size:13px",
 };
 
 /** The wax seal, for letters about something that happened on Stellar. */

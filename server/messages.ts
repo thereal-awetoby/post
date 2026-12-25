@@ -182,8 +182,29 @@ export const nothingHeld = (): Body => ({
   actions: [],
 });
 
+/**
+ * The instruction that someone probably meant by a subject we can't read. It is
+ * only an offer: nothing happens until they send it themselves.
+ */
+export function meant(subject: string): string | null {
+  const code = /\bconfirm\W+([a-z0-9]{16})\b/i.exec(subject)?.[1];
+  if (code) return `Confirm ${code}`;
+
+  const to = /[\w.+-]+@[\w.-]+\w|\b[GC][A-Z2-7]{55}\b/.exec(subject)?.[0];
+  const rest = (to ? subject.replace(to, " ") : subject).replace(/(\d),(?=\d{3}\b)/g, "$1");
+  // Days and rates aside, there has to be exactly one number.
+  const amounts = rest.match(/(?<![\d.,])\d+(?:\.\d{1,2})?(?![.,]?\d)(?!\s*(?:days?\b|%))/gi) ?? [];
+  if (amounts.length === 1 && /\blend\b/i.test(rest)) {
+    const rate = /(\d+(?:\.\d{1,2})?)\s*%/.exec(rest)?.[1] ?? "3";
+    return `Lend ${amounts[0]} USDC for ${/\b90\s*days?\b/i.test(rest) ? 90 : 30} days at ${rate}%`;
+  }
+  if (amounts.length === 1 && to) return `Send ${amounts[0]} USDC to ${to}`;
+  if (amounts.length || to) return null;
+  return /\bbalance\b/i.test(rest) ? "Balance" : /\bcancel\b/i.test(rest) ? "Cancel" : null;
+}
+
 /** Why something was refused, by the error number a contract gave. */
-export function refusal(codes: number[]): Body | null {
+export function refusal(codes: number[], line = ""): Body | null {
   const toUsOnly = ["Please send it only to us", "Take everyone else off the email, Cc included."];
   const reasons: Record<number, string[]> = {
     101: [
@@ -209,6 +230,19 @@ export function refusal(codes: number[]): Body | null {
   };
   const code = codes.find((code) => code in reasons);
   if (code === undefined) return null;
+  const guess = code === 120 ? meant(line) : null;
+  if (guess && guess !== line) {
+    return {
+      subject: "Did you mean this?",
+      text: [
+        guess,
+        "I couldn't read your subject line, so nothing was moved. If this is what you meant, " +
+          "tap the button to send it.",
+      ],
+      actions: [{ label: "Yes, use this", subject: guess }],
+    };
+  }
+
   const [subject, text] = reasons[code];
   const examples = ["Balance", "Send 5 USDC to ada@gmail.com", LEND.subject, "Cancel"];
   return {
