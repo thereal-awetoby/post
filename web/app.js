@@ -1,11 +1,13 @@
-// The app: an inbox for a practice address, the account behind it, the lending
-// round, what Stellar saw, and the way out if our server is ever gone.
+// The app: an inbox for a practice address, or your own Gmail instead, the
+// account behind it, the lending round, what Stellar saw, and the way out if our
+// server is ever gone.
 
 import { api } from "./api.js";
-import { $, button, EXPLORER, icon, link, percent, tag } from "./dom.js";
+import { $, button, EXPLORER, icon, percent, tag } from "./dom.js";
 import { createFlights } from "./flight.js";
 import { showLetters, showSending } from "./letters.js";
 import { setUpOffer } from "./offer.js";
+import { findOwn, keep, mailLinks, openMail, random, recall, takeFromAddress } from "./own.js";
 import { preview, setUpTricks, showEmail, turn } from "./proof.js";
 import { showRound, showTime } from "./round.js";
 
@@ -24,6 +26,10 @@ const guest = guestAddress();
 let overview = null;
 let mailbox = { letters: [], account: null };
 let waiting = false;
+takeFromAddress();
+/** Whether the page shows your own account. If not, it shows the practice one. */
+let isOwn = recall("whose") === "own";
+let ownAccount = null;
 
 addEventListener("hashchange", showView);
 showView();
@@ -42,11 +48,21 @@ $("subject").addEventListener("keydown", (event) => {
   event.preventDefault();
   $("compose").requestSubmit($("send"));
 });
+for (const choice of $("whose").children) {
+  choice.addEventListener("click", () => choose(choice.value === "own"));
+}
+$("forget").addEventListener("click", () => {
+  keep("account", "");
+  choose(false);
+});
+for (const id of ["open-gmail", "open-mail"]) $(id).addEventListener("click", showWaiting);
+document.addEventListener("visibilitychange", () => document.hidden || refresh());
 $("copy-code").addEventListener("click", copy);
 $("copy-command").addEventListener("click", copy);
 setUpOffer(send);
 setUpTricks(ask);
 
+showWhose();
 await refresh(true);
 setInterval(refresh, REFRESH);
 setInterval(countDown, 1_000);
@@ -66,22 +82,44 @@ function showView() {
 
 /** A random address, kept in this browser. */
 function guestAddress() {
-  const letters = "abcdefghijklmnopqrstuvwxyz234567";
-  const random = crypto.getRandomValues(new Uint8Array(12));
-  const fresh = `guest-${[...random].map((byte) => letters[byte % 32]).join("")}@practice.test`;
-  try {
-    localStorage.guest ??= fresh;
-    return localStorage.guest;
-  } catch {
-    return fresh;
+  if (!recall("guest")) keep("guest", `guest-${random(12)}@practice.test`);
+  return recall("guest");
+}
+
+/** Switches between the practice account and your own. */
+function choose(own) {
+  isOwn = own;
+  if (!own) ownAccount = null;
+  keep("whose", own ? "own" : "practice");
+  document.body.classList.remove("reading");
+  showWhose();
+  suggest();
+  refresh(true);
+}
+
+function showWhose() {
+  document.body.dataset.whose = isOwn ? "own" : "practice";
+  for (const choice of $("whose").children) {
+    choice.setAttribute("aria-pressed", (choice.value === "own") === isOwn);
   }
+  $("from").textContent = isOwn ? "your Gmail" : guest;
+  $("send").querySelector("use").setAttribute("href", isOwn ? "#i-out" : "#i-up");
+  $("own-wait").hidden = true;
+  showAccount(isOwn ? ownAccount : mailbox.account, true);
+}
+
+function showWaiting() {
+  $("own-wait").hidden = ownAccount !== null;
 }
 
 function compose(subject) {
   if (document.body.dataset.open !== "mailbox") location.hash = "mailbox";
-  $("subject").value = subject;
-  // On phones this would bring up the keyboard, and the words are there already.
-  if (matchMedia("(pointer: fine)").matches) $("subject").focus({ preventScroll: true });
+  const asksWho = isOwn && subject.startsWith("Send");
+  $("subject").value = asksWho ? "Send 5 USDC to " : subject;
+  // On phones this would bring up the keyboard, and mostly the words are there already.
+  if (asksWho || matchMedia("(pointer: fine)").matches) {
+    $("subject").focus({ preventScroll: true });
+  }
   showPreview();
 }
 
@@ -89,12 +127,27 @@ function showPreview() {
   // As high as its words need.
   $("subject").style.height = "auto";
   $("subject").style.height = `${$("subject").scrollHeight}px`;
-  preview(guest, $("to").textContent, $("subject").value);
+  preview(isOwn ? "you@gmail.com" : guest, $("to").textContent, $("subject").value);
+}
+
+/** Your own emails go out from Gmail, so all we can do is open one there. */
+function sendOwn(subject) {
+  const error = /\bto\s*$/i.test(subject) ? "Add the Gmail address that you want to pay." : "";
+  $("problem").textContent = error;
+  $("problem").hidden = !error;
+  if (error) {
+    $("subject").focus();
+    return { error };
+  }
+  openMail(mailLinks(overview.payTo, subject).gmail);
+  showWaiting();
+  return { answer: { subject: "Now send the email that opened in Gmail" } };
 }
 
 /** Sends an email from a button. `report` gets each step on its way. */
 async function send(subject, from, report) {
   if (waiting) return {};
+  if (isOwn) return sendOwn(subject);
   busy(true);
   $("subject").blur();
   $("problem").hidden = true;
@@ -134,13 +187,35 @@ function busy(yes) {
 }
 
 async function refresh(first = false) {
+  const own = isOwn;
   const [round, box] = await Promise.all([
     api("GET", "/api/overview"),
-    api("GET", `/api/practice?address=${encodeURIComponent(guest)}&after=${newest()}`),
+    own
+      ? findOwn()
+      : api("GET", `/api/practice?address=${encodeURIComponent(guest)}&after=${newest()}`),
   ]);
   if (!round.error) showOverview(round);
-  if (!box.error && !waiting) showMailbox(box, { first: first === true });
+  if (own !== isOwn || box.error) return;
+  if (own) showOwn(box.account, first === true);
+  else if (!waiting) showMailbox(box, { first: first === true });
   if (first === true) suggest();
+}
+
+function showOwn(account, first) {
+  const arrived = account && !ownAccount && !first;
+  ownAccount = account;
+  showAccount(account, first);
+  if (overview) {
+    showRound(overview, account);
+    const { gmail, any } = mailLinks(overview.payTo, "Balance");
+    $("open-gmail").href = gmail;
+    $("open-gmail").target = gmail.startsWith("https:") ? "_blank" : "";
+    $("open-mail").href = any;
+  }
+  if (!arrived) return;
+  suggest();
+  scrollTo({ top: 0, behavior: "smooth" });
+  flash();
 }
 
 /** When our newest letter came. We only ask for later ones. */
@@ -154,9 +229,6 @@ function showMailbox(box, how = {}) {
   showLetters(mailbox.letters, { send, inspect }, how);
   showAccount(box.account, how.first);
   if (overview) showRound(overview, box.account);
-  for (const [index, item] of [...$("actions").children].entries()) {
-    item.classList.toggle("next", ACTIONS[index][2] === nextStep());
-  }
   const answer = arrived.find(({ about }) => about);
   if (answer) showEmail(answer.about);
 }
@@ -176,6 +248,7 @@ function isDone(step) {
 }
 
 function nextStep() {
+  if (isOwn) return ownAccount ? "" : "Balance";
   return ACTIONS.map(([, , subject]) => subject).find((step) => !isDone(step));
 }
 
@@ -187,16 +260,29 @@ function suggest() {
 
 function showAccount(account, old) {
   count($("amount").firstElementChild, Number(account?.balance.replaceAll(",", "") ?? 0), old);
-  $("standing").textContent = account ? standing(account.positions) : "Opens with your first email";
-  if (!account) return;
-  $("explorer").href = `${EXPLORER}/contract/${account.account}`;
-  const { code } = account;
+  for (const [index, item] of [...$("actions").children].entries()) {
+    item.classList.toggle("next", ACTIONS[index][2] === nextStep());
+  }
+  document.body.classList.toggle("connected", isOwn && account !== null);
+  $("who").textContent = isOwn
+    ? account ? "In your Gmail account" : "Not connected yet"
+    : guest.replace(/^(.{10}).*@/, "$1…@");
+  $("standing").textContent = account
+    ? standing(account.positions)
+    : isOwn ? "Send one email to see it" : "Opens with your first email";
+  if (account) $("explorer").href = `${EXPLORER}/contract/${account.account}`;
+  const code = account?.code;
+  $("copy-code").hidden = $("copy-command").hidden = !code;
+  if (!code) {
+    $("code").textContent = isOwn ? "It's in our answer to Balance" : "Open your account to get it";
+    $("command").textContent = "npm run leave";
+    return;
+  }
   const brief = `${code.slice(0, 8)}…${code.slice(-8)}`;
   $("code").textContent = brief;
   $("copy-code").dataset.copy = code;
   $("command").textContent = `npm run leave -- ${code.slice(0, 4)}… letter.eml`;
   $("copy-command").dataset.copy = `npm run leave -- ${code} letter.eml`;
-  $("copy-code").hidden = $("copy-command").hidden = false;
 }
 
 /** The newest offer or loan in one line, with how many more there are. */
@@ -228,16 +314,20 @@ function count(element, to, now) {
 function showOverview(now) {
   overview = now;
   countDown();
-  showRound(now, mailbox.account);
-  if (!mailbox.account) $("explorer").href = `${EXPLORER}/contract/${now.contracts.mail}`;
+  const account = isOwn ? ownAccount : mailbox.account;
+  showRound(now, account);
+  if (!account) $("explorer").href = `${EXPLORER}/contract/${now.contracts.mail}`;
   $("to").textContent = now.payTo;
   $("pay-to").textContent = now.payTo;
-  $("real-email").replaceChildren(
-    "This address is for practice, with test dollars.",
-    ...(now.email
-      ? [" It all works from ", link("your own email", `mailto:${now.payTo}?subject=Balance`), " too."]
-      : []),
-  );
+  // Without real email there is nothing but practice.
+  $("whose").hidden = !now.email;
+  $("account-title").hidden = now.email;
+  if (!now.email && isOwn) choose(false);
+  if ($("real-email").childNodes.length) return;
+  $("real-email").append("We made this practice address for you, with test dollars.");
+  if (now.email) {
+    $("real-email").append(button("Use my own Gmail", () => choose(true), "button quiet"));
+  }
 }
 
 function countDown() {

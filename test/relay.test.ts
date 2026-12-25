@@ -48,6 +48,7 @@ function relay(answers: Record<string, unknown>) {
     calls,
     handle: async (raw: Buffer) => (await subject.handle(raw)).messages,
     refusalOf: () => subject.refusalOf(xdr.ScVal.scvVoid()),
+    look: (account: string) => subject.look(account),
   };
 }
 
@@ -122,6 +123,10 @@ test("explains a refusal, but stays quiet about an email it saw before", async (
   const [answer] = await relay({ read: 120 }).handle(write("Hello"));
   assert.equal(answer.subject, "I couldn't read that");
   assert.deepEqual(await relay({ read: 111 }).handle(write("Balance")), []);
+});
+
+test("doesn't look at accounts that aren't ours", async () => {
+  assert.equal(await relay({}).look(ADA), null);
 });
 
 test("offers the line that someone probably meant", async () => {

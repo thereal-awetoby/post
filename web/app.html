@@ -30,6 +30,7 @@
     <link rel="modulepreload" href="/api.js" />
     <link rel="modulepreload" href="/dom.js" />
     <link rel="modulepreload" href="/flight.js" />
+    <link rel="modulepreload" href="/own.js" />
     <link rel="modulepreload" href="/letters.js" />
     <link rel="modulepreload" href="/offer.js" />
     <link rel="modulepreload" href="/proof.js" />
@@ -98,9 +99,14 @@
         <div id="star" aria-hidden="true"></div>
         <ol id="climb" aria-hidden="true"></ol>
         <h2 id="account-title">Your account</h2>
+        <div id="whose" role="group" aria-label="Which account to show" hidden>
+          <button type="button" value="practice">Practice</button>
+          <button type="button" value="own">My Gmail</button>
+        </div>
         <p id="amount">
           <span>0.00</span><img src="/art/usdc.svg" width="32" height="32" alt="USDC" />
         </p>
+        <p id="who"></p>
         <p id="standing"></p>
         <ul id="actions" aria-label="Write an email"></ul>
       </div>
@@ -109,7 +115,10 @@
     <main>
       <section data-view="mailbox" aria-label="Mailbox">
         <form id="compose" class="card">
-          <label for="subject">To <output id="to"></output></label>
+          <label for="subject">
+            <span>From <output id="from"></output></span>
+            <span>To <output id="to"></output></span>
+          </label>
           <textarea
             id="subject"
             aria-label="Subject"
@@ -138,6 +147,36 @@
           <p>
             The subject line is the instruction. It goes to Stellar for real, so the answer takes up
             to ten seconds.
+          </p>
+          <img src="/art/step-send.webp" alt="" />
+        </article>
+        <article id="own" class="card" aria-live="polite">
+          <div class="before">
+            <h3>Use your own Gmail</h3>
+            <p class="actions">
+              <a id="open-gmail" class="button">Open Gmail</a>
+              <a id="open-mail" class="button quiet">Other mail app</a>
+            </p>
+            <p id="own-wait" hidden><i></i>Waiting for your email</p>
+            <ol class="steps">
+              <li>An email opens, already written.</li>
+              <li>Send it from your Gmail as it is.</li>
+              <li>Come back here. Your account shows up in about 20 seconds.</li>
+            </ol>
+          </div>
+          <div class="after">
+            <h3>Your Gmail is connected</h3>
+            <p>
+              Balance, Send and Lend write the email for you, and it opens in Gmail. The answer comes
+              to your Gmail inbox, and your balance here follows by itself.
+            </p>
+            <p class="actions">
+              <button type="button" id="forget" class="button quiet">Disconnect</button>
+            </p>
+          </div>
+          <p class="promise">
+            There is no password. We can't read your inbox or send anything for you, so only an email
+            that you send can move your money.
           </p>
           <img src="/art/step-send.webp" alt="" />
         </article>

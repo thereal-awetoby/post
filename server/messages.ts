@@ -13,6 +13,8 @@ export interface Message {
   hash?: string;
   /** The account's code, for its owner to keep. */
   code?: string | null;
+  /** The account, to open it in the app. */
+  account?: string;
 }
 
 export interface Action {

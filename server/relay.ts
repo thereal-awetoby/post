@@ -27,6 +27,8 @@ import type { Store } from "./store.ts";
 
 export interface Answer {
   messages: say.Message[];
+  /** The sender's account, if the email could be read. */
+  account?: string;
   /** What the ledger got to see of the email, if it was used for something. */
   sealed?: Sealed;
 }
@@ -75,12 +77,18 @@ export class Relay {
   /** What someone has in their account, on offer and lent out. Null if it isn't open. */
   async holdings(email: string) {
     const account = this.#store.accountOf(email);
-    if (!account) return null;
+    const found = account ? await this.look(account) : null;
+    return found && { ...found, code: this.#reader.codeOf(email) };
+  }
+
+  /** The same for one of our accounts. Everyone can see this much on Stellar. */
+  async look(account: string) {
+    if (!this.#store.ownerOf(account)) return null;
     const { usd } = this.#deployment.contracts;
     const key = xdr.ScVal.scvVec([symbol("Balance"), address(account)]);
     const [entry]: ({ amount: bigint } | null)[] = await this.#stellar.stored(usd, [key]);
     const positions = this.#rounds.positions(account);
-    return entry && { account, balance: entry.amount, positions, code: this.#reader.codeOf(email) };
+    return entry && { account, balance: entry.amount, positions };
   }
 
   /** Shows the mail contract that we are still here. */
@@ -116,7 +124,7 @@ export class Relay {
       if (!isNew || action[0] !== "Balance") {
         messages.push(...(await this.#carryOut(letter, from, subject)));
       }
-      return { messages, sealed: letter.sealed };
+      return { messages, account, sealed: letter.sealed };
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
       const answer = say.refusal(error.codes, subject);
@@ -130,7 +138,8 @@ export class Relay {
   async #open({ order }: Letter, from: string): Promise<say.Message> {
     const { hash } = await this.#call("faucet", "open", [bytes(order.name)]);
     const balance = await this.#balance(order.account);
-    return { to: from, ...say.opened(balance, hash, this.#reader.codeOf(from)) };
+    const answer = say.opened(balance, hash, this.#reader.codeOf(from));
+    return { to: from, ...answer, account: order.account };
   }
 
   async #carryOut(letter: Letter, from: string, subject: string): Promise<say.Message[]> {
@@ -139,7 +148,8 @@ export class Relay {
       await this.#rounds.refresh();
       const positions = this.#rounds.positions(account);
       const code = this.#reader.codeOf(from);
-      return [{ to: from, ...say.balance(await this.#balance(account), positions, code) }];
+      const answer = say.balance(await this.#balance(account), positions, code);
+      return [{ to: from, ...answer, account }];
     }
 
     if (action[0] === "Cancel") {
