@@ -155,8 +155,25 @@
             <h3>Use your own Gmail</h3>
             <p class="actions">
               <a id="open-gmail" class="button">Open Gmail</a>
-              <a id="open-mail" class="button quiet">Other mail app</a>
+              <button type="button" id="by-hand" class="button quiet" aria-expanded="false">
+                It didn't open
+              </button>
             </p>
+            <div id="lines" hidden>
+              <p>Write a new email in your Gmail and copy these in.</p>
+              <div class="copied">
+                <code id="line-to"></code>
+                <button type="button" aria-label="Copy the address"></button>
+              </div>
+              <div class="copied">
+                <code>Balance</code>
+                <button type="button" aria-label="Copy the subject"></button>
+              </div>
+              <div class="copied">
+                <code id="line-ticket"></code>
+                <button type="button" aria-label="Copy the text"></button>
+              </div>
+            </div>
             <p id="own-wait" hidden><i></i>Waiting for your email</p>
             <ol class="steps">
               <li>An email opens, already written.</li>
@@ -168,7 +185,8 @@
             <h3>Your Gmail is connected</h3>
             <p>
               Balance, Send and Lend write the email for you, and it opens in Gmail. The answer comes
-              to your Gmail inbox, and your balance here follows by itself.
+              to your Gmail inbox, and your balance here follows by itself. If Gmail doesn't open,
+              write the line above as the subject of a new email to pay@post.asgaya.org.
             </p>
             <p class="actions">
               <button type="button" id="forget" class="button quiet">Disconnect</button>
@@ -326,5 +344,21 @@
         </div>
       </section>
     </main>
+    <dialog id="start" aria-labelledby="start-title">
+      <h2 id="start-title">Which email do you want to&nbsp;use?</h2>
+      <form method="dialog">
+        <button value="own">
+          <svg class="icon" aria-hidden="true"><use href="#i-mail" /></svg>
+          <b>My own Gmail</b>
+          <span>One email opens your account. There is no password.</span>
+        </button>
+        <button value="practice">
+          <svg class="icon" aria-hidden="true"><use href="#i-eye" /></svg>
+          <b>A practice address</b>
+          <span>We make one up for you, so you can try everything in seconds.</span>
+        </button>
+      </form>
+      <p>Both use test dollars, and you can switch at any time.</p>
+    </dialog>
   </body>
 </html>

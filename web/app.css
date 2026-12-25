@@ -387,6 +387,83 @@ main {
   white-space: nowrap;
 }
 
+/* The first question: which email to use. */
+#start {
+  width: min(100% - 1.5rem, 34rem);
+  margin: auto;
+  padding: 1.75rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+#start::backdrop {
+  background: rgb(16 17 21 / 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+#start h2 {
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+#start form {
+  display: grid;
+  gap: 0.625rem;
+  margin: 1.25rem 0 1rem;
+}
+
+#start button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.125rem 1rem;
+  align-items: center;
+  padding: 1.125rem 1.375rem;
+  border-radius: 1.5rem;
+  background: var(--field);
+}
+
+#start button:hover {
+  background: #e4e8f0;
+}
+
+#start [value="own"] {
+  background: var(--blue);
+  color: #fff;
+}
+
+#start [value="own"]:hover {
+  background: #0c36ab;
+}
+
+#start svg {
+  grid-row: 1 / 3;
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+#start b {
+  font-size: 1.1875rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+#start span {
+  grid-column: 2;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  opacity: 0.8;
+}
+
+#start p {
+  color: var(--faded);
+  font-size: 0.9375rem;
+}
+
 /* In place of the practice inbox, how to use your own. */
 #own {
   display: none;
@@ -428,6 +505,20 @@ body:not(.connected) #own .after {
 
 #own .steps {
   margin-top: 1.25rem;
+}
+
+#own #lines {
+  max-width: 26rem;
+  margin-top: 1rem;
+}
+
+#own #lines > p {
+  color: var(--faded);
+  font-size: 0.9375rem;
+}
+
+#own .copied {
+  margin: 0.5rem 0 0;
 }
 
 #own .promise {
@@ -1268,6 +1359,11 @@ body:not(.connected) #own .after {
   #send svg {
     width: 1.5rem;
     height: 1.5rem;
+  }
+
+  #start {
+    margin-bottom: 0.75rem;
+    padding: 1.5rem 1.25rem 1.375rem;
   }
 
   #compose label span {

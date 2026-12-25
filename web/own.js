@@ -29,13 +29,17 @@ export function random(length) {
   return [...bytes].map((byte) => LETTERS[byte % 32]).join("");
 }
 
-/** An email from us links to the account that it is about. */
+/** The front page links to a way to start, and our emails to the account they are about. */
 export function takeFromAddress() {
-  const account = new URLSearchParams(location.search).get("account") ?? "";
-  if (!/^C[A-Z2-7]{55}$/.test(account)) return;
-  keep("account", account);
-  keep("whose", "own");
-  history.replaceState(null, "", location.pathname + location.hash);
+  const query = new URLSearchParams(location.search);
+  const account = query.get("account") ?? "";
+  if (/^C[A-Z2-7]{55}$/.test(account)) {
+    keep("account", account);
+    keep("whose", "own");
+  } else if (query.has("start")) {
+    keep("whose", query.get("start") === "gmail" ? "own" : "practice");
+  }
+  if (location.search) history.replaceState(null, "", location.pathname + location.hash);
 }
 
 /** Finds the account, by its address or else by the ticket. Null if it isn't there. */
@@ -49,24 +53,28 @@ export async function findOwn() {
   return found;
 }
 
-/** Where a ready-made email opens: in Gmail, or in `any` mail program. */
-export function mailLinks(to, subject) {
+/**
+ * A ready-made email in Gmail itself: its app on phones, its page on computers. A
+ * mailto: link would open whatever mail program the device has set.
+ */
+export function gmailLink(to, subject) {
   if (!recall("account") && !recall("ticket")) keep("ticket", `ticket-${random(26)}`);
   const text = recall("account")
     ? ""
     : "Send this email as it is. The line below shows your account in the browser where you " +
       `started.\n\n${recall("ticket")}`;
   const [line, body] = [subject, text].map(encodeURIComponent);
-  const any = `mailto:${to}?subject=${line}${text && `&body=${body}`}`;
 
   const { userAgent, maxTouchPoints } = navigator;
-  if (/Android/.test(userAgent)) return { gmail: any, any };
+  if (/Android/.test(userAgent)) {
+    const gmail = "scheme=mailto;package=com.google.android.gm";
+    return `intent:${to}?subject=${line}&body=${body}#Intent;${gmail};end`;
+  }
   // iPads say that they are Macs.
   const isApple = /iPhone|iPad/.test(userAgent) || (/Mac/.test(userAgent) && maxTouchPoints > 1);
-  const gmail = isApple
+  return isApple
     ? `googlegmail:///co?to=${to}&subject=${line}&body=${body}`
     : `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${line}&body=${body}`;
-  return { gmail, any };
 }
 
 export function openMail(url) {
