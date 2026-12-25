@@ -3,7 +3,8 @@
 A dollar savings account that lives in your email inbox, on Stellar.
 
 **Live at [post.asgaya.org](https://post.asgaya.org)**, or write to pay@post.asgaya.org from your Gmail
-with the subject `Balance`.
+with the subject `Balance`. The app starts with a practice address. Pick **My Gmail** there to use
+your own: it writes the email, you send it, and your account shows up. There is no login.
 
 ![Mercury on a column holds up a sealed letter, and a crowd looks up at it](web/art/hero.webp)
 
@@ -212,8 +213,9 @@ have paid before could still try it, for up to the daily limit.
   OpenZeppelin audited the version before. The setup behind the proofs is
   [Aztec's Ignition ceremony](https://github.com/AztecProtocol/ignition-verification), so there is
   none of our own to trust.
-- **The relay, with your privacy.** It reads the headers of your emails, though not their text, and
-  knows whose account is whose. Its secret would let others look accounts up.
+- **The relay, with your privacy.** It reads the headers of your emails. In their text it only looks
+  for the ticket that the app puts there to show you your account. It knows whose account is whose,
+  and its secret would let others look accounts up.
 
 You don't have to trust the relay with your money. It can lose or delay an email, but it can't change
 one or move anything. There is no upgrade function in any contract.

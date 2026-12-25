@@ -42,7 +42,7 @@ export class Provider {
   }
 
   /** A complete, signed message, as it would arrive at our address. */
-  write(from: string, to: string, subject: string): Buffer {
+  write(from: string, to: string, subject: string, text = BODY): Buffer {
     if (/[\r\n]/.test(from + to + subject)) throw new Error("one line each, please");
     const now = new Date();
     const id = `<${randomBytes(10).toString("hex")}@${this.domain}>`;
@@ -54,7 +54,7 @@ export class Provider {
       Date: now.toUTCString().replace("GMT", "+0000"),
     };
     const names = Object.keys(fields).join(":").toLowerCase();
-    const bodyHash = createHash("sha256").update(BODY).digest("base64");
+    const bodyHash = createHash("sha256").update(text).digest("base64");
     const tags =
       `v=1; a=rsa-sha256; c=relaxed/relaxed; d=${this.domain}; s=practice; ` +
       `t=${Math.floor(now.getTime() / 1000)}; h=${names}; bh=${bodyHash}; b=`;
@@ -69,7 +69,7 @@ export class Provider {
       // Folded, as mail programs do with long lines. That doesn't change what it says.
       `DKIM-Signature: ${tags}${signature}`.replace(/; (?=[dh]=|bh=|b=)/g, ";\r\n "),
     ];
-    return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${BODY}`, "latin1");
+    return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${text}`, "latin1");
   }
 }
 

@@ -21,6 +21,7 @@ import { Rounds } from "./rounds.ts";
 import { allCodes, Sealer, toScVal } from "./seal.ts";
 import { Stellar } from "./stellar.ts";
 import { Store } from "./store.ts";
+import { Tickets } from "./tickets.ts";
 
 const PRACTICE_DOMAIN = "practice.test";
 const TICK = 5_000;
@@ -72,6 +73,7 @@ const relay = new Relay(
   rounds,
 );
 const practice = new Practice(provider, relay, deployment.payTo);
+const tickets = new Tickets();
 const tries = new Limit(600, 600);
 /** Real email works once one of these is set up: our own domain, or a Gmail account. */
 const resend = env.RESEND_API_KEY
@@ -83,7 +85,10 @@ const mailer = resend ?? mailbox;
 const take = (raw: Buffer) =>
   relay
     .handle(raw)
-    .then(({ messages }) => deliver(messages))
+    .then(({ messages, account }) => {
+      if (account) tickets.take(raw, account);
+      return deliver(messages);
+    })
     .catch((error) => console.error(error));
 
 async function deliver(messages: Message[]) {
@@ -107,6 +112,12 @@ const routes: Record<string, Route> = {
 
   "GET /api/practice": async (_, { searchParams: query }) =>
     practice.read(query.get("address") ?? "", Number(query.get("after"))),
+
+  /** Someone's own account. The page doesn't know which one it is until its ticket came by email. */
+  "GET /api/account": async (_, { searchParams: query }) => {
+    const account = tickets.accountOf(query.get("ticket") ?? "") ?? query.get("account") ?? "";
+    return { account: await relay.look(account) };
+  },
 
   /** Answers with a line for each step as it happens. The last line is the mailbox. */
   "POST /api/practice": async (request, _, response) => {

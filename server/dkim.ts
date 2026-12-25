@@ -1,6 +1,8 @@
 // Turns a raw email into what the contract checks: the exact header block the
 // mail provider signed, and the signature over it (RFC 6376, relaxed headers).
 
+import { createHash } from "node:crypto";
+
 export interface SignedBlock {
   block: Buffer;
   signature: Buffer;
@@ -46,6 +48,22 @@ export function signedBlock(raw: Buffer): SignedBlock | null {
     };
   }
   return null;
+}
+
+/** The text of a message, if the provider signed that as well. */
+export function signedText(raw: Buffer): string | null {
+  const own = signedBlock(raw)?.block.toString("latin1").split("\r\n").at(-1);
+  if (!own) return null;
+  const tags = readTags(own.slice(own.indexOf(":") + 1));
+  const all = raw.toString("latin1").replace(/\r?\n/g, "\r\n");
+  let text = all.slice(all.indexOf("\r\n\r\n") + 4);
+  // Empty lines at the end don't count, nor does the number of spaces if it is relaxed.
+  const isRelaxed = /\/relaxed$/i.test(tags.get("c") ?? "");
+  if (isRelaxed) text = text.replace(/[ \t]+/g, " ").replace(/ (?=\r\n|$)/g, "");
+  text = text.replace(/(?:\r\n)+$/, "");
+  if (text || !isRelaxed) text += "\r\n";
+  const hash = createHash("sha256").update(text, "latin1").digest("base64");
+  return !tags.has("l") && hash === tags.get("bh")?.replace(/\s+/g, "") ? text : null;
 }
 
 // latin1 keeps every byte as it was.

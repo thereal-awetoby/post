@@ -14,15 +14,18 @@ export class Resend {
   readonly #apiKey: string;
   readonly #webhookSecret: Buffer;
   readonly #address: string;
+  /** The app has the same domain as our address. */
+  readonly #site: string;
 
   constructor(apiKey: string, webhookSecret: string, address: string) {
     this.#apiKey = apiKey;
     this.#webhookSecret = Buffer.from(webhookSecret.replace(/^whsec_/, ""), "base64");
     this.#address = address;
+    this.#site = `https://${address.split("@")[1]}`;
   }
 
   async send(message: Message) {
-    const { text, html, attachments } = render(message, this.#address);
+    const { text, html, attachments } = render(message, this.#address, this.#site);
     const files = attachments.map(async ({ filename, path, cid }) => ({
       filename,
       content: (await readFile(path)).toString("base64"),

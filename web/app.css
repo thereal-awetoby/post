@@ -191,9 +191,42 @@ nav span {
   box-shadow: 0 0 0 2px #fff;
 }
 
+/* Whose account it is: the practice one, or your own. */
+#whose {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: -0.25rem -0.25rem 1.125rem;
+  padding: 0.25rem;
+  border-radius: 99px;
+  background: rgb(18 52 150 / 0.46);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.36),
+    inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+#whose button {
+  height: 2.375rem;
+  border-radius: 99px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: center;
+  transition: background-color 0.25s, color 0.25s;
+}
+
+#whose [aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+}
+
+#who {
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+}
+
 #standing {
   min-height: 1.5em;
-  margin-top: 0.25rem;
   font-size: 0.9375rem;
 }
 
@@ -349,6 +382,97 @@ main {
   font-size: 0.9375rem;
 }
 
+#compose label span {
+  margin-right: 0.875rem;
+  white-space: nowrap;
+}
+
+/* In place of the practice inbox, how to use your own. */
+#own {
+  display: none;
+  grid-column: 1 / -1;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 6fr) minmax(0, 5fr);
+  gap: 0.75rem 2rem;
+  overflow: hidden auto;
+  padding: 0.625rem 0.625rem 0.625rem 1.75rem;
+}
+
+[data-whose="own"] #own {
+  display: grid;
+}
+
+[data-whose="own"] :is(#inbox, #page),
+.connected #own .before,
+body:not(.connected) #own .after {
+  display: none;
+}
+
+#own > div {
+  max-width: 34rem;
+  padding-top: 1.125rem;
+}
+
+#own h3 {
+  font-size: clamp(1.75rem, 2.8vw, 2.875rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+
+#own .after p {
+  margin-top: 0.875rem;
+}
+
+#own a {
+  text-decoration: none;
+}
+
+#own .steps {
+  margin-top: 1.25rem;
+}
+
+#own .promise {
+  max-width: 34rem;
+  padding-bottom: 1rem;
+  color: var(--faded);
+  font-size: 0.9375rem;
+}
+
+#own > img {
+  grid-area: 1 / 2 / 3;
+  width: 100%;
+  height: 100%;
+  border-radius: 1.25rem;
+  object-fit: cover;
+  object-position: 50% 44%;
+}
+
+#own-wait {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 1rem;
+  font-weight: 500;
+}
+
+#own-wait[hidden] {
+  display: none;
+}
+
+#own-wait i {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: waiting 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+}
+
 #inbox {
   overflow: hidden auto;
   display: flex;
@@ -364,6 +488,13 @@ main {
   margin-top: 0.5rem;
   color: var(--faded);
   font-size: 0.9375rem;
+}
+
+#real-email .button {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  text-align: center;
 }
 
 #inbox > #real-email {
@@ -1137,6 +1268,36 @@ main {
   #send svg {
     width: 1.5rem;
     height: 1.5rem;
+  }
+
+  #compose label span {
+    display: block;
+    margin: 0;
+  }
+
+  #own {
+    padding: 1.5rem 1.375rem 1.375rem;
+  }
+
+  [data-whose="own"] #own {
+    display: block;
+  }
+
+  #own > div {
+    padding: 0;
+  }
+
+  #own h3 {
+    font-size: 1.625rem;
+  }
+
+  #own .promise {
+    padding: 0;
+    margin-top: 1.25rem;
+  }
+
+  #own > img {
+    display: none;
   }
 
   /* The letters are cards of their own. */
