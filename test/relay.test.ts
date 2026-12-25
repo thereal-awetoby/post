@@ -25,7 +25,7 @@ function relay(answers: Record<string, unknown>) {
     return value;
   };
   const stellar = {
-    exists: async () => true,
+    exists: async () => answers.exists !== false,
     read: async (_: string, name: string) => answer(name),
     call: async (_: string, name: string) => {
       calls.push(name);
@@ -122,6 +122,42 @@ test("explains a refusal, but stays quiet about an email it saw before", async (
   const [answer] = await relay({ read: 120 }).handle(write("Hello"));
   assert.equal(answer.subject, "I couldn't read that");
   assert.deepEqual(await relay({ read: 111 }).handle(write("Balance")), []);
+});
+
+test("offers the line that someone probably meant", async () => {
+  const lines = {
+    "Send 5 USDC tunde16@mail.test": "Send 5 USDC to tunde16@mail.test",
+    "Re: Send 5 USDC to tunde@mail.test.": "Send 5 USDC to tunde@mail.test",
+    "pay tunde16@mail.test $1,250.50 please": "Send 1250.50 USDC to tunde16@mail.test",
+    "Lend 100 for 90 days": "Lend 100 USDC for 90 days at 3%",
+    "lend 100 usdc 30 days 4.5%": "Lend 100 USDC for 30 days at 4.5%",
+    "What's my balance?": "Balance",
+    "Re: Confirm 0123456789abcdef": "Confirm 0123456789abcdef",
+  };
+  for (const [line, meant] of Object.entries(lines)) {
+    const [answer] = await relay({ read: 120 }).handle(write(line));
+    assert.equal(answer.subject, "Did you mean this?");
+    assert.equal(answer.actions[0].subject, meant);
+  }
+  // It doesn't guess about money.
+  for (const line of ["Send 5,50 to tunde@mail.test", "Send 5 or 6 USDC to tunde@mail.test"]) {
+    const [answer] = await relay({ read: 120 }).handle(write(line));
+    assert.equal(answer.subject, "I couldn't read that");
+  }
+});
+
+test("opens an account with the first email, whatever it asks for", async () => {
+  const start = { balance: 2_000_000_000n, exists: false };
+  const first = relay({ ...start, read: order("Send", TUNDE, 50_000_000n) });
+  const messages = await first.handle(write("Send 5 USDC to tunde@mail.test"));
+  assert.deepEqual(first.calls, ["open", "transfer"]);
+  assert.deepEqual(messages.map(({ subject }) => subject), [
+    "Your account is open",
+    "Sent 5.00 USDC to tunde@mail.test",
+    "ada@mail.test sent you 5.00 USDC",
+  ]);
+  const asks = await relay({ ...start, read: order("Balance") }).handle(write("Balance"));
+  assert.deepEqual(asks.map(({ subject }) => subject), ["Your account is open"]);
 });
 
 test("passes on what the contract says about a letter", async () => {

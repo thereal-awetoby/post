@@ -102,34 +102,44 @@ export class Relay {
 
     const email = { headers: signed.block, key, signature: signed.signature };
     const from = field(signed, "from").replace(/^.*<|>$/g, "");
+    const subject = field(signed, "subject");
     this.#limit.count(from.toLowerCase());
     report?.("signed");
+    const messages: say.Message[] = [];
     try {
       const letter = await this.#reader.read(email, from);
       letter.report = report;
-      this.#store.setOwner(letter.order.account, from);
-      const messages = await this.#carryOut(letter, from, field(signed, "subject"));
+      const { account, action } = letter.order;
+      this.#store.setOwner(account, from);
+      const isNew = !(await this.#stellar.exists(account));
+      if (isNew) messages.push(await this.#open(letter, from));
+      if (!isNew || action[0] !== "Balance") {
+        messages.push(...(await this.#carryOut(letter, from, subject)));
+      }
       return { messages, sealed: letter.sealed };
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
-      const answer = say.refusal(error.codes);
-      if (answer) return { messages: [{ to: from, ...answer }] };
-      console.error("Didn't answer an email:", error.codes, error.message.split("\n")[0]);
-      return { messages: [] };
+      const answer = say.refusal(error.codes, subject);
+      if (answer) messages.push({ to: from, ...answer });
+      else console.error("Didn't answer an email:", error.codes, error.message.split("\n")[0]);
+      return { messages };
     }
   }
 
+  /** Someone's first email opens their account, whatever else it asks for. */
+  async #open({ order }: Letter, from: string): Promise<say.Message> {
+    const { hash } = await this.#call("faucet", "open", [bytes(order.name)]);
+    const balance = await this.#balance(order.account);
+    return { to: from, ...say.opened(balance, hash, this.#reader.codeOf(from)) };
+  }
+
   async #carryOut(letter: Letter, from: string, subject: string): Promise<say.Message[]> {
-    const { name, account, action } = letter.order;
+    const { account, action } = letter.order;
     if (action[0] === "Balance") {
+      await this.#rounds.refresh();
+      const positions = this.#rounds.positions(account);
       const code = this.#reader.codeOf(from);
-      if (await this.#stellar.exists(account)) {
-        await this.#rounds.refresh();
-        const positions = this.#rounds.positions(account);
-        return [{ to: from, ...say.balance(await this.#balance(account), positions, code) }];
-      }
-      const { hash } = await this.#call("faucet", "open", [bytes(name)]);
-      return [{ to: from, ...say.opened(await this.#balance(account), hash, code) }];
+      return [{ to: from, ...say.balance(await this.#balance(account), positions, code) }];
     }
 
     if (action[0] === "Cancel") {
