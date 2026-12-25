@@ -7,11 +7,22 @@ import { $, button, EXPLORER, icon, percent, tag } from "./dom.js";
 import { createFlights } from "./flight.js";
 import { showLetters, showSending } from "./letters.js";
 import { setUpOffer } from "./offer.js";
-import { findOwn, gmailLink, keep, openMail, random, recall, takeFromAddress } from "./own.js";
+import {
+  findOwn,
+  gmailLink,
+  keep,
+  openMail,
+  random,
+  recall,
+  setAccount,
+  takeFromAddress,
+} from "./own.js";
 import { preview, setUpTricks, showEmail, turn } from "./proof.js";
 import { showRound, showTime } from "./round.js";
 
 const REFRESH = 5_000;
+/** How long we say that we wait for an email, in milliseconds. */
+const PATIENCE = 300_000;
 const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** What the three buttons write, in the order that a new visitor tries them. */
 const ACTIONS = [
@@ -26,6 +37,9 @@ const guest = guestAddress();
 let overview = null;
 let mailbox = { letters: [], account: lastSeen("practice") };
 let waiting = false;
+/** Until when an email from Gmail could still arrive, and what we wrote for it. */
+let awaited = 0;
+let handedOver = "";
 takeFromAddress();
 /** Whether the page shows your own account. If not, it shows the practice one. */
 let isOwn = recall("whose") === "own";
@@ -52,14 +66,15 @@ for (const choice of $("whose").children) {
   choice.addEventListener("click", () => choose(choice.value === "own"));
 }
 $("forget").addEventListener("click", () => {
-  keep("account", "");
+  setAccount("", "");
+  keep("seen-own", "");
   choose(false);
 });
-$("open-gmail").addEventListener("click", showWaiting);
+$("open-gmail").addEventListener("click", () => waitForEmail(PATIENCE));
 $("by-hand").addEventListener("click", () => {
   $("lines").hidden = !$("lines").hidden;
   $("by-hand").setAttribute("aria-expanded", !$("lines").hidden);
-  showWaiting();
+  waitForEmail(PATIENCE);
 });
 for (const copier of $("lines").querySelectorAll("button")) {
   copier.append(icon("copy"));
@@ -139,12 +154,28 @@ function showWhose() {
   }
   $("from").textContent = isOwn ? "your Gmail" : guest;
   $("send").querySelector("use").setAttribute("href", isOwn ? "#i-out" : "#i-up");
-  $("own-wait").hidden = true;
+  $("list-title").textContent = isOwn ? "Recent" : "Inbox";
+  $("none").textContent = isOwn
+    ? "What you send, lend and get shows up here."
+    : "No letters yet. Send your first email to open your account.";
+  waitForEmail(0);
   showAccount(isOwn ? ownAccount : mailbox.account, true);
+  showList({ first: true });
+}
+
+/** Letters in the practice inbox, or what happened in your own account. */
+function showList(how) {
+  const letters = isOwn ? ownAccount?.recent ?? [] : mailbox.letters;
+  showLetters(letters, { send, inspect }, how);
+}
+
+function waitForEmail(time) {
+  awaited = Date.now() + time;
+  showWaiting();
 }
 
 function showWaiting() {
-  $("own-wait").hidden = ownAccount !== null;
+  for (const note of document.querySelectorAll(".wait")) note.hidden = Date.now() >= awaited;
 }
 
 function compose(subject) {
@@ -176,7 +207,9 @@ function sendOwn(subject) {
     return { error };
   }
   openMail(gmailLink(overview.payTo, subject));
-  showWaiting();
+  handedOver = subject;
+  // The answer to Balance only goes to Gmail.
+  if (!ownAccount || !/^\s*balance\s*$/i.test(subject)) waitForEmail(PATIENCE);
   return { answer: { subject: "Now send the email that opened in Gmail" } };
 }
 
@@ -237,14 +270,21 @@ async function refresh(first = false) {
 }
 
 function showOwn(account, first) {
-  const arrived = account && !ownAccount && !first;
+  const latest = (known) => known?.recent?.[0]?.time ?? 0;
+  const isNew = account && !ownAccount && !first;
+  const news = !first && latest(account) > latest(ownAccount);
   ownAccount = account;
   showAccount(account, first);
+  showList({ first, news });
   if (overview) showRound(overview, account);
-  if (!arrived) return;
-  suggest();
-  scrollTo({ top: 0, behavior: "smooth" });
-  flash();
+  if (isNew || news) {
+    waitForEmail(0);
+    flash();
+    // Unless something else is being written there by now.
+    if (isNew || $("subject").value === handedOver) suggest();
+  }
+  showWaiting();
+  if (isNew) scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /** When our newest letter came. We only ask for later ones. */
@@ -255,7 +295,7 @@ function newest() {
 function showMailbox(box, how = {}) {
   const arrived = box.letters.filter(({ time }) => time > newest());
   mailbox = { account: box.account, letters: [...arrived, ...mailbox.letters] };
-  showLetters(mailbox.letters, { send, inspect }, how);
+  showList(how);
   showAccount(box.account, how.first);
   if (overview) showRound(overview, box.account);
   const answer = arrived.find(({ about }) => about);
@@ -356,10 +396,10 @@ function showOverview(now) {
   if (!now.email && isOwn) choose(false);
   if (isOwn && !ownAccount) prepareFirst();
   askWhose();
-  if ($("real-email").childNodes.length) return;
-  $("real-email").append("We made this practice address for you, with test dollars.");
+  if ($("practice-note").childNodes.length) return;
+  $("practice-note").append("We made this practice address for you, with test dollars.");
   if (now.email) {
-    $("real-email").append(button("Use my own Gmail", () => choose(true), "button quiet"));
+    $("practice-note").append(button("Use my own Gmail", () => choose(true), "button quiet"));
   }
 }
 

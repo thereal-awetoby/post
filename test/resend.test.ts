@@ -38,3 +38,16 @@ test("fetches originals and sends answers with the seal inside", async (t) => {
   assert.deepEqual([from, to], ["Post <pay@post.test>", "ada@mail.test"]);
   assert.ok(html.includes(`cid:${attachments[0].content_id}`) && attachments[0].content.length > 1000);
 });
+
+test("links owners to their account, with the key behind the #", async (t) => {
+  const bodies: string[] = [];
+  t.mock.method(globalThis, "fetch", async (_: string, init?: RequestInit) => {
+    bodies.push(String(init?.body));
+    return Response.json({ id: "1" });
+  });
+  const letter = { to: "ada@mail.test", subject: "Open", text: [], actions: [], account: "CADA" };
+  await resend.send({ ...letter, key: "k3y" });
+  await resend.send({ ...letter, account: undefined });
+  assert.ok(JSON.parse(bodies[0]).text.includes("https://post.test/app?account=CADA#key=k3y"));
+  assert.ok(!bodies[1].includes("/app"));
+});

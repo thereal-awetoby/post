@@ -1,6 +1,7 @@
 // Everything we say to people, in one place.
 
 import { USD } from "./deploy.ts";
+import type { Entry } from "./history.ts";
 import type { Position } from "./rounds.ts";
 
 export interface Message {
@@ -13,8 +14,9 @@ export interface Message {
   hash?: string;
   /** The account's code, for its owner to keep. */
   code?: string | null;
-  /** The account, to open it in the app. */
+  /** The account, to open it in the app, and the key that shows it to its owner. */
   account?: string;
+  key?: string;
 }
 
 export interface Action {
@@ -26,6 +28,11 @@ export interface Action {
 }
 
 type Body = Omit<Message, "to">;
+
+/** Something that happened in an account, told like the email about it. */
+export interface Line extends Body {
+  time: number;
+}
 
 /** 1234.5 dollars as "1,234.50". Rounds down, and never to nothing. */
 export function dollars(amount: bigint): string {
@@ -49,6 +56,7 @@ export function duration(seconds: number): string {
 
 const HOUR = 3_600_000;
 const LEND = { label: "Lend 100 USDC", subject: "Lend 100 USDC for 30 days at 3%" };
+const AGAIN = { ...LEND, label: "Lend it again" };
 const BALANCE = { label: "See my balance", subject: "Balance" };
 
 export const opened = (balance: bigint, hash: string, code: string | null): Body => ({
@@ -165,9 +173,46 @@ export const notLent = (amount: bigint, minRate: number, hash: string): Body => 
 export const repaid = (back: bigint, interest: bigint, hash: string): Body => ({
   subject: `${dollars(back)} USDC is back in your account`,
   text: [`You earned ${dollars(interest)} USDC in interest.`],
-  actions: [{ label: "Lend it again", subject: "Lend 100 USDC for 30 days at 3%" }, BALANCE],
+  actions: [AGAIN, BALANCE],
   hash,
 });
+
+/** What an entry means for one of the two accounts in it. */
+export function line(entry: Entry, account: string, nameOf: (account: string) => string): Line {
+  const { what, time, from, to, days, rate, interest } = entry;
+  const amount = dollars(entry.amount);
+  const about = (subject: string, text: string[] = [], actions: Action[] = []): Line => ({
+    subject,
+    text,
+    actions,
+    time,
+    // Nothing has happened yet while a payment waits.
+    ...(what !== "held" && { hash: entry.hash }),
+  });
+  const terms = `${days} days at ${percent(rate ?? 0)}`;
+
+  switch (what) {
+    case "opened":
+      return about(`You got ${amount} test dollars`, ["That opened your account."], [LEND]);
+    case "held":
+      return about(`Confirm ${amount} USDC to ${nameOf(to)}`, [
+        "No money has moved yet. Tap Confirm in the email that we sent you, within an hour.",
+      ]);
+    case "offered":
+      return about(`Offered ${amount} USDC to lend`, [`For ${terms} or more.`]);
+    case "cancelled":
+      return about(`Took back ${amount} USDC`, ["You cancelled your offer."], [LEND]);
+    case "unused":
+      return about(`${amount} USDC came back`, [`Nobody borrowed it for ${terms}.`], [LEND]);
+    case "repaid": {
+      const earned = interest && `You earned ${dollars(interest)} USDC in ${terms}.`;
+      return about(`${amount} USDC is back in your account`, earned ? [earned] : [], [AGAIN]);
+    }
+  }
+  if (from !== account) return about(`${nameOf(from ?? "")} sent you ${amount} USDC`);
+  const again = `Send ${amount.replace(/,|\.00$/g, "")} USDC to ${nameOf(to)}`;
+  return about(`Sent ${amount} USDC to ${nameOf(to)}`, [], [{ label: "Send again", subject: again }]);
+}
 
 export const tooMuch = (balance: bigint): Body => ({
   subject: `You only have ${dollars(balance)} USDC`,

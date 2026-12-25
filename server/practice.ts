@@ -4,7 +4,7 @@
 
 import type { Step } from "./letter.ts";
 import { Refusal } from "./limit.ts";
-import type { Message } from "./messages.ts";
+import type { Line, Message } from "./messages.ts";
 import type { Provider } from "./provider.ts";
 import type { Relay } from "./relay.ts";
 import type { Sealed } from "./seal.ts";
@@ -25,13 +25,21 @@ export class Practice {
   readonly #provider: Provider;
   readonly #relay: Relay;
   readonly #payTo: string;
+  readonly #before: (account: string) => Line[];
   readonly #boxes = new Map<string, Letter[]>();
   readonly #holdings = new Map<string, { read: Holdings; time: number }>();
 
-  constructor(provider: Provider, relay: Relay, payTo: string) {
+  /** `before` tells what an account did before we were started. */
+  constructor(
+    provider: Provider,
+    relay: Relay,
+    payTo: string,
+    before: (account: string) => Line[],
+  ) {
     this.#provider = provider;
     this.#relay = relay;
     this.#payTo = payTo;
+    this.#before = before;
   }
 
   /** Practice addresses are long and random, so nobody can use someone else's. */
@@ -59,18 +67,28 @@ export class Practice {
 
   deliver(messages: Message[], about?: Letter["about"]) {
     for (const { to, ...message } of messages) {
-      const box = this.#boxes.get(to) ?? [];
-      box.unshift({ ...message, time: Date.now(), about });
-      this.#boxes.set(to, box.slice(0, LETTERS_KEPT));
+      const letter = { ...message, time: Date.now(), about };
+      const others = this.#box(to).filter(({ hash }) => !hash || hash !== letter.hash);
+      this.#boxes.set(to, [letter, ...others].slice(0, LETTERS_KEPT));
       this.#holdings.delete(to);
     }
+  }
+
+  /** Letters are gone after a restart. What Stellar knows about the account stands in for them. */
+  #box(address: string): Letter[] {
+    const box = this.#boxes.get(address);
+    if (box) return box;
+    const account = this.#relay.accountOf(address);
+    // The code of a confirm email is gone as well, so there is no use in asking for it.
+    return account ? this.#before(account).filter(({ hash }) => hash) : [];
   }
 
   /** A guest's letters since `after`, and what is in their account now. */
   async read(address: string, after: number) {
     if (!this.isGuest(address)) return { letters: [], account: null };
     const account = await this.#look(address);
-    const letters = (this.#boxes.get(address) ?? []).filter(({ time }) => time > after);
+    if (account && !this.#boxes.has(address)) this.#boxes.set(address, this.#box(address));
+    const letters = this.#box(address).filter(({ time }) => time > after);
     return { letters, account };
   }
 

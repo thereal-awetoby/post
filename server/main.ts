@@ -8,6 +8,7 @@ import { extname, join, normalize } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 import { Keypair } from "@stellar/stellar-sdk";
 import type { Deployment } from "./deploy.ts";
+import { History } from "./history.ts";
 import { lookUpKey } from "./keys.ts";
 import { Limit, Refusal } from "./limit.ts";
 import { Mailbox } from "./mailbox.ts";
@@ -72,8 +73,12 @@ const relay = new Relay(
   store,
   rounds,
 );
-const practice = new Practice(provider, relay, deployment.payTo);
-const tickets = new Tickets();
+const history = new History(stellar, deployment, rounds, "data/history.jsonl");
+const nameOf = (account: string) => store.ownerOf(account) ?? account;
+const practice = new Practice(provider, relay, deployment.payTo, (account) =>
+  history.of(account, nameOf),
+);
+const tickets = new Tickets(env.ACCOUNT_SECRET ?? "");
 const tries = new Limit(600, 600);
 /** Real email works once one of these is set up: our own domain, or a Gmail account. */
 const resend = env.RESEND_API_KEY
@@ -82,6 +87,8 @@ const resend = env.RESEND_API_KEY
 const mailbox = env.MAIL_PASSWORD ? new Mailbox(deployment.payTo, env.MAIL_PASSWORD) : null;
 const mailer = resend ?? mailbox;
 
+const complain = (error: unknown) => console.error(error);
+
 const take = (raw: Buffer) =>
   relay
     .handle(raw)
@@ -89,12 +96,13 @@ const take = (raw: Buffer) =>
       if (account) tickets.take(raw, account);
       return deliver(messages);
     })
-    .catch((error) => console.error(error));
+    .catch(complain);
 
 async function deliver(messages: Message[]) {
   practice.deliver(messages.filter(({ to }) => practice.isOurs(to)));
   for (const message of messages.filter(({ to }) => !practice.isOurs(to))) {
-    await mailer?.send(message).catch((error) => console.error(error));
+    const key = message.account && tickets.keyOf(message.account);
+    await mailer?.send({ ...message, key }).catch(complain);
   }
 }
 
@@ -113,10 +121,19 @@ const routes: Record<string, Route> = {
   "GET /api/practice": async (_, { searchParams: query }) =>
     practice.read(query.get("address") ?? "", Number(query.get("after"))),
 
-  /** Someone's own account. The page doesn't know which one it is until its ticket came by email. */
-  "GET /api/account": async (_, { searchParams: query }) => {
-    const account = tickets.accountOf(query.get("ticket") ?? "") ?? query.get("account") ?? "";
-    return { account: await relay.look(account) };
+  /**
+   * Someone's own account. The page doesn't know which one it is until its ticket
+   * came by email. Only owners see the names of others, and everyone else what
+   * Stellar shows.
+   */
+  "POST /api/account": async (request) => {
+    const { ticket, key, ...asked } = JSON.parse(await body(request));
+    const own = tickets.accountOf(String(ticket));
+    const id = own ?? String(asked.account);
+    const account = await relay.look(id);
+    const isOwner = own !== null || tickets.fits(id, String(key));
+    const recent = history.of(id, isOwner ? nameOf : undefined);
+    return { account: account && { ...account, recent }, key: own && tickets.keyOf(own) };
   },
 
   /** Answers with a line for each step as it happens. The last line is the mailbox. */
@@ -149,11 +166,14 @@ const routes: Record<string, Route> = {
     const { type, data } = JSON.parse(text);
     // It gets its answer right away, because the work takes a few seconds.
     if (type === "email.received") {
-      resend.original(data.email_id).then(take).catch((error) => console.error(error));
+      resend.original(data.email_id).then(take).catch(complain);
     }
     return {};
   },
 };
+
+await history.read().catch(complain);
+rounds.resume(history.offers());
 
 createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
@@ -170,16 +190,16 @@ createServer(async (request, response) => {
 
 mailbox?.watch(take);
 
-const checkIn = () => relay.checkIn().catch((error) => console.error(error));
-setInterval(checkIn, DAY);
-checkIn();
+repeat(() => relay.checkIn(), DAY);
+repeat(() => history.read(), TICK);
+repeat(() => rounds.tick().then(deliver), TICK);
 
-for (;;) {
-  await rounds
-    .tick()
-    .then(deliver)
-    .catch((error) => console.error(error));
-  await new Promise((resolve) => setTimeout(resolve, TICK));
+/** Does something again and again, with a pause after each time. */
+async function repeat(task: () => Promise<unknown>, pause: number) {
+  for (;;) {
+    await task().catch(complain);
+    await new Promise((resolve) => setTimeout(resolve, pause));
+  }
 }
 
 async function body(request: IncomingMessage): Promise<string> {

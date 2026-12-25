@@ -1,23 +1,27 @@
 // The inbox: a row for each letter, and the page of one. On phones the page is
-// a sheet that comes up from below.
+// a sheet that comes up from below. What happened in your own account looks the
+// same, because the server tells it in letters too.
 
-import { $, brief, button, clock, EXPLORER, icon, link, tag } from "./dom.js";
+import { $, brief, button, clock, EXPLORER, icon, link, moment, tag } from "./dom.js";
 
 /** What an email goes through. The last one is done when the answer is here. */
 const STEPS = { signed: "Signed", sealed: "Sealed", checked: "Checked", sent: "On Stellar" };
 
-/** What letters are about, by their subject: a sign, a few words, and an amount. */
+/** What letters are about, by their subject: a picture, a few words, and which way money went. */
 const KINDS = [
   [/^Your account is open/, "mail", () => "Your account is open"],
+  [/^You got (?<sum>\S+) test dollars/, "mail", () => "Account opened", "+"],
   [/^You have (?<sum>\S+) USDC/, "sync", () => "Your balance"],
   [/^Confirm (?<sum>\S+) USDC to/, "clock", () => "Please confirm"],
-  [/^Sent (?<sum>\S+) USDC to (?<who>\S+)/, "out", ({ who }) => `To ${short(who)}`],
-  [/^(?<who>\S+) sent you (?<sum>\S+) USDC/, "in", ({ who }) => `From ${short(who)}`],
-  [/^Your (?<sum>\S+) USDC is in the next round/, "lend", () => "Offer to lend"],
+  [/^Sent (?<sum>\S+) USDC to (?<who>\S+)/, "out", ({ who }) => `To ${short(who)}`, "−"],
+  [/^(?<who>\S+) sent you (?<sum>\S+) USDC/, "in", ({ who }) => `From ${short(who)}`, "+"],
+  [/^Your (?<sum>\S+) USDC is in the next round/, "lend", () => "Offer to lend", "−"],
+  [/^Offered (?<sum>\S+) USDC/, "lend", () => "Offer to lend", "−"],
+  [/^Took back (?<sum>\S+) USDC/, "in", () => "Offer taken back", "+"],
+  [/^(?<sum>\S+) USDC came back/, "in", () => "Not lent", "+"],
   [/^Lent (?<sum>\S+) USDC at (?<rate>\S+)/, "lend", ({ rate }) => `Lent at ${rate}`],
-  [/^(?<sum>\S+) USDC is back/, "in", () => "Loan paid back"],
+  [/^(?<sum>\S+) USDC is back/, "in", () => "Loan paid back", "+"],
 ];
-const SIGNS = { out: "−", in: "+" };
 
 const idOf = ({ time, subject }) => `${time} ${subject}`;
 const short = (who) => (who.length > 40 ? `${who.slice(0, 6)}…${who.slice(-6)}` : who);
@@ -42,7 +46,7 @@ document.addEventListener("click", (event) => {
 pullDown($("page"));
 
 /** `does` has `send` for an email with this subject, and `inspect` for the one a letter answers. */
-export function showLetters(letters, does, { first = false, answered = false } = {}) {
+export function showLetters(letters, does, { first = false, answered = false, news = false } = {}) {
   const now = JSON.stringify(letters);
   if (now === drawn) return;
   drawn = now;
@@ -56,7 +60,8 @@ export function showLetters(letters, does, { first = false, answered = false } =
     return $("page").replaceChildren(...invitation);
   }
   // Letters that come by themselves don't push away the one that is being read.
-  turnTo(answered || !rows.has(open) ? idOf(letters[0]) : open, answered);
+  const isAsked = answered || (news && !document.body.classList.contains("reading"));
+  turnTo(isAsked || !rows.has(open) ? idOf(letters[0]) : open, isAsked);
   if (answered) lift(true);
 }
 
@@ -108,28 +113,29 @@ function mark(id) {
 }
 
 function row(letter) {
-  const [pattern, sign, words] = KINDS.find(([kind]) => kind.test(letter.subject)) ?? [];
+  const [pattern, picture, words, sign = ""] =
+    KINDS.find(([kind]) => kind.test(letter.subject)) ?? [];
   const { sum, ...parts } = letter.subject.match(pattern ?? /^/).groups ?? {};
   const element = button(
     [
-      tag("span", icon(sign ?? "mail"), "badge"),
+      tag("span", icon(picture ?? "mail"), "badge"),
       tag("b", words?.(parts) ?? letter.subject),
-      tag("time", clock(letter.time)),
-      ...(sum ? [tag("span", `${SIGNS[sign] ?? ""}${sum}`, "sum")] : []),
+      tag("time", moment(letter.time)),
+      ...(sum ? [tag("span", sign + sum, "sum")] : []),
     ],
     () => {
       turnTo(idOf(letter));
       lift(true);
     },
   );
-  element.setAttribute("aria-label", `${letter.subject}, ${clock(letter.time)}`);
+  element.setAttribute("aria-label", `${letter.subject}, ${moment(letter.time)}`);
   return element;
 }
 
 function page({ subject, text, actions: next, hash, time, about }, later) {
   const close = button(icon("close"), () => {}, "close");
   close.setAttribute("aria-label", "Close");
-  const parts = [close, tag("h3", subject)];
+  const parts = [close, tag("h3", subject.replace(/\b[GC][A-Z2-7]{55}\b/, short))];
   if (hash) parts.splice(1, 0, postmark(hash, time));
   if (about) parts.push(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
   parts.push(...text.map((line) => tag("p", line)));
@@ -145,6 +151,10 @@ function page({ subject, text, actions: next, hash, time, about }, later) {
   }
   if (about) {
     choices.append(button("What Stellar saw", () => actions.inspect(about), "button quiet"));
+  } else if (hash) {
+    const proof = link("See it on Stellar", `${EXPLORER}/tx/${hash}`);
+    proof.className = "button quiet";
+    choices.append(proof);
   }
   if (choices.children.length) parts.push(choices);
   return parts;

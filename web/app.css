@@ -474,13 +474,11 @@ main {
   padding: 0.625rem 0.625rem 0.625rem 1.75rem;
 }
 
-[data-whose="own"] #own {
+[data-whose="own"]:not(.connected) #own {
   display: grid;
 }
 
-[data-whose="own"] :is(#inbox, #page),
-.connected #own .before,
-body:not(.connected) #own .after {
+[data-whose="own"]:not(.connected) :is(#inbox, #page) {
   display: none;
 }
 
@@ -493,10 +491,6 @@ body:not(.connected) #own .after {
   font-size: clamp(1.75rem, 2.8vw, 2.875rem);
   line-height: 1.06;
   letter-spacing: -0.035em;
-}
-
-#own .after p {
-  margin-top: 0.875rem;
 }
 
 #own a {
@@ -537,7 +531,7 @@ body:not(.connected) #own .after {
   object-position: 50% 44%;
 }
 
-#own-wait {
+.wait {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -545,11 +539,11 @@ body:not(.connected) #own .after {
   font-weight: 500;
 }
 
-#own-wait[hidden] {
+.wait[hidden] {
   display: none;
 }
 
-#own-wait i {
+.wait i {
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
@@ -575,23 +569,30 @@ body:not(.connected) #own .after {
   padding: 0 0.875rem;
 }
 
-#inbox > p {
+#none {
   margin-top: 0.5rem;
   color: var(--faded);
   font-size: 0.9375rem;
 }
 
-#real-email .button {
+/* Which account this is, and the way to the other one. */
+.note {
+  margin-top: auto;
+  padding: 1rem 0.875rem 0.75rem;
+  color: var(--faded);
+  font-size: 0.875rem;
+}
+
+.note .button {
   display: block;
   margin-top: 0.75rem;
   font-size: 0.9375rem;
   text-align: center;
 }
 
-#inbox > #real-email {
-  margin-top: auto;
-  padding-block: 1rem 0.75rem;
-  font-size: 0.875rem;
+[data-whose="own"] #practice-note,
+[data-whose="practice"] #own-note {
+  display: none;
 }
 
 #letters {
@@ -1375,7 +1376,7 @@ body:not(.connected) #own .after {
     padding: 1.5rem 1.375rem 1.375rem;
   }
 
-  [data-whose="own"] #own {
+  [data-whose="own"]:not(.connected) #own {
     display: block;
   }
 
@@ -1413,7 +1414,7 @@ body:not(.connected) #own .after {
     background: #fff;
   }
 
-  #inbox > #real-email {
+  .note {
     margin-top: 0.25rem;
   }
 
@@ -1459,6 +1460,10 @@ body:not(.connected) #own .after {
 
   #page > img {
     display: none;
+  }
+
+  .actions {
+    clear: both;
   }
 
   .actions .button {
