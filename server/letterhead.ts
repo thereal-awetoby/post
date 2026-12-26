@@ -37,8 +37,9 @@ const SEAL = { filename: "seal.webp", path: "web/art/seal-small.webp", cid: "sea
  * where the app is, if there is one for these accounts.
  */
 export function render(message: Message, payTo: string, site?: string) {
-  const { subject, text, actions, hash, code, account } = message;
-  const app = site && account ? `${site}/app?account=${account}` : "";
+  const { subject, text, actions, hash, code, account, key } = message;
+  // What comes after the # isn't sent to any server.
+  const app = site && account ? `${site}/app?account=${account}${key ? `#key=${key}` : ""}` : "";
   const mail = (subject: string) => `mailto:${payTo}?subject=${encodeURIComponent(subject)}`;
   const keep = code && `Keep this email. With your account's code, you can use it even if we are gone: ${code}`;
   const foot = "Post runs on Stellar's test network. No real money is involved.";

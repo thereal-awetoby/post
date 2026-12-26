@@ -64,6 +64,8 @@ const OFFERED = 0;
 const RUNNING = 1;
 const HOUSE_AMOUNT = 500n * USD;
 const PAID_AT_ONCE = 10;
+/** Stellar's servers take 200 questions at once. */
+const RESUMED = 150;
 
 export class Rounds {
   readonly #stellar: Stellar;
@@ -141,6 +143,23 @@ export class Rounds {
     return messages;
   }
 
+  /** All offers of a round, or null if there were none. */
+  book(days: number, round: number): Promise<Book | null> {
+    return this.#read({ days, round, book: null });
+  }
+
+  /** Also looks after the rounds of these offers, in case nobody finished them while we were gone. */
+  resume(offers: { days: number; time: number }[]) {
+    for (const { days, time } of offers.slice(-RESUMED)) {
+      this.#watch(days, Math.floor(time / 1000 / this.#deployment.roundSeconds));
+    }
+  }
+
+  #watch(days: number, round: number) {
+    const isKnown = this.#watched.some((item) => item.days === days && item.round === round);
+    if (!isKnown) this.#watched.push({ days, round, book: null });
+  }
+
   async #read(item: Round): Promise<Book> {
     const { auction } = this.#deployment.contracts;
     return (await this.#stellar.stored(auction, [key("Round", ...where(item))]))[0];
@@ -153,7 +172,7 @@ export class Rounds {
     // The first time, look back as far as the longest loan could reach.
     let next = this.#latest ? this.#latest + 1 : now - Math.ceil((92 * daySeconds) / roundSeconds);
     for (; next <= now; next++) {
-      for (const days of TERMS) this.#watched.push({ days, round: next, book: null });
+      for (const days of TERMS) this.#watch(days, next);
     }
     this.#latest = now;
 

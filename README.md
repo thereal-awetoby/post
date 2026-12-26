@@ -4,7 +4,8 @@ A dollar savings account that lives in your email inbox, on Stellar.
 
 **Live at [post.asgaya.org](https://post.asgaya.org)**, or write to pay@post.asgaya.org from your Gmail
 with the subject `Balance`. The app starts with a practice address. Pick **My Gmail** there to use
-your own: it writes the email, you send it, and your account shows up. There is no login.
+your own: it writes the email, you send it, and your account shows up, with everything that came in
+and went out. There is no login.
 
 ![Mercury on a column holds up a sealed letter, and a crowd looks up at it](web/art/hero.webp)
 
@@ -215,7 +216,8 @@ have paid before could still try it, for up to the daily limit.
   none of our own to trust.
 - **The relay, with your privacy.** It reads the headers of your emails. In their text it only looks
   for the ticket that the app puts there to show you your account. It knows whose account is whose,
-  and its secret would let others look accounts up.
+  and its secret would let others look accounts up. In the app, only you see the names of the people
+  you pay. Others who open your account there see what Stellar shows to everyone.
 
 You don't have to trust the relay with your money. It can lose or delay an email, but it can't change
 one or move anything. There is no upgrade function in any contract.
@@ -227,8 +229,8 @@ one or move anything. There is no upgrade function in any contract.
 - A day of a loan lasts 20 seconds on testnet, so a 30-day loan takes ten minutes.
 - The practice inbox in the app uses a mail provider that we run, `practice.test`. The live mail
   contract trusts its key next to Gmail's. It can only sign for its own addresses.
-- Letters in the practice inbox are kept in memory, so a restart of the server clears them. The
-  accounts and the money are on the ledger and stay.
+- Letters in the practice inbox are kept in memory. After a restart of the server, it shows what
+  Stellar recorded about the account instead. The accounts and the money are on the ledger and stay.
 - Amounts are public on the ledger, and so is which account pays which.
 - Only Gmail works. Outlook doesn't sign the "To" line, so its emails can't be tied to us. We
   haven't checked Yahoo and iCloud yet.
@@ -288,7 +290,12 @@ npm start                      # the page and the relay, on PORT or 3000
 
 The server has to be Linux with glibc 2.34 or later (Ubuntu 22.04, Debian 12) or macOS, with 512 MB of
 memory (`--liftoff-only` in the start command is there to stay below that). `ACCOUNT_SECRET` in
-`.env` tells whose account is whose, so keep a copy of that file.
+`.env` tells whose account is whose, so keep a copy of that file. The folder `data` holds the email
+addresses of the accounts, and what moved in them. Stellar's public servers forget such details after
+a week.
+
+The server can be off for a while. When it starts again, it closes the rounds that were left open and
+pays everyone in them.
 
 Real email needs an address: one on your own domain, or a Gmail account that only Post uses. The
 contracts only take emails that were sent to the address they were deployed with, so settle it before

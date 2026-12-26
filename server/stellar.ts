@@ -24,6 +24,18 @@ export interface Sent {
   result: any;
 }
 
+/** Something that a contract made public while it was called. */
+export interface Report {
+  /** These grow, so they also tell which of two was first. */
+  id: string;
+  /** In milliseconds. */
+  time: number;
+  hash: string;
+  // Its name comes first.
+  topics: any[];
+  value: any;
+}
+
 /** A contract refused a call, or would. */
 export class Refused extends Error {
   /** The error numbers, from the innermost call out. Each contract has its own range. */
@@ -90,6 +102,49 @@ export class Stellar {
     const call = new Contract(contract).call(name, ...args);
     const simulation = await this.#simulate(await this.transaction([call]));
     return simulation.result && scValToNative(simulation.result.retval);
+  }
+
+  /**
+   * What these contracts have reported since `cursor`, or in the last week. That
+   * is as far back as Stellar's servers go.
+   */
+  async reports(contracts: string[], cursor?: string) {
+    const filters = [{ type: "contract" as const, contractIds: contracts }];
+    const reports: Report[] = [];
+    // The very oldest could be gone by the time we ask for it.
+    const oldest = cursor ? 0 : (await patiently(() => this.rpc.getHealth())).oldestLedger + 60;
+    for (;;) {
+      const from = cursor ? { cursor } : { startLedger: oldest };
+      const page = await patiently(() => this.rpc.getEvents({ ...from, filters, limit: 1_000 }));
+      for (const { id, ledgerClosedAt, txHash, topic, value } of page.events) {
+        const topics = topic.map((entry) => scValToNative(entry));
+        const time = Date.parse(ledgerClosedAt);
+        reports.push({ id, time, hash: txHash, topics, value: scValToNative(value) });
+      }
+      cursor = page.cursor;
+      // A cursor starts with its ledger. One answer covers 10,000 of them at most.
+      if (BigInt(cursor.split("-")[0]) >> 32n >= page.latestLedger) return { reports, cursor };
+    }
+  }
+
+  /** The contract function that a transaction called. Null if Stellar's servers forgot it. */
+  async callIn(hash: string): Promise<{ name: string; args: any[] } | null> {
+    // The server that answers may be a bit behind the one that told us about it.
+    for (let tries = 0; tries < 10; tries++) {
+      const found = await patiently(() => this.rpc.getTransaction(hash));
+      if (found.status === "NOT_FOUND") {
+        await sleep(500);
+        continue;
+      }
+      const envelope = found.envelopeXdr;
+      const body = envelope.type === "envelopeTypeTx" && envelope.v1.tx.operations[0].body;
+      if (!body || body.type !== "invokeHostFunction") return null;
+      const { hostFunction } = body.invokeHostFunctionOp;
+      if (hostFunction.type !== "hostFunctionTypeInvokeContract") return null;
+      const { functionName, args } = hostFunction.invokeContract;
+      return { name: String(functionName), args: args.map((arg) => scValToNative(arg)) };
+    }
+    return null;
   }
 
   /** Calls a contract. `letter` approves it for the email account it is about. */

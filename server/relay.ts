@@ -74,9 +74,13 @@ export class Relay {
     }
   }
 
+  accountOf(email: string): string | undefined {
+    return this.#store.accountOf(email);
+  }
+
   /** What someone has in their account, on offer and lent out. Null if it isn't open. */
   async holdings(email: string) {
-    const account = this.#store.accountOf(email);
+    const account = this.accountOf(email);
     const found = account ? await this.look(account) : null;
     return found && { ...found, code: this.#reader.codeOf(email) };
   }

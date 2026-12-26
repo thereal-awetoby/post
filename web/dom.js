@@ -35,6 +35,14 @@ export function link(label, url) {
 export const clock = (time) =>
   new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+/** The time alone for today, and with the day for what is older. */
+export function moment(time) {
+  const [day, today] = [time, Date.now()].map((when) =>
+    new Date(when).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+  );
+  return day === today ? clock(time) : `${day}, ${clock(time)}`;
+}
+
 /** What an email says, without the long code of a confirm email. */
 export const brief = (subject) => subject.replace(/^(confirm) .*/i, "$1");
 

@@ -11,7 +11,7 @@ const memory = {};
 /** What this browser remembers. If it won't, the page does until it is closed. */
 export function recall(name) {
   try {
-    return localStorage[name] ?? memory[name] ?? "";
+    return localStorage.getItem(name) ?? memory[name] ?? "";
   } catch {
     return memory[name] ?? "";
   }
@@ -20,7 +20,7 @@ export function recall(name) {
 export function keep(name, value) {
   memory[name] = value;
   try {
-    localStorage[name] = value;
+    localStorage.setItem(name, value);
   } catch {}
 }
 
@@ -33,23 +33,31 @@ export function random(length) {
 export function takeFromAddress() {
   const query = new URLSearchParams(location.search);
   const account = query.get("account") ?? "";
+  const key = /^#key=([\w-]+)$/.exec(location.hash)?.[1] ?? "";
   if (/^C[A-Z2-7]{55}$/.test(account)) {
-    keep("account", account);
+    if (key || account !== recall("account")) setAccount(account, key);
     keep("whose", "own");
   } else if (query.has("start")) {
     keep("whose", query.get("start") === "gmail" ? "own" : "practice");
   }
-  if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+  if (location.search) {
+    history.replaceState(null, "", location.pathname + (key ? "" : location.hash));
+  }
 }
 
-/** Finds the account, by its address or else by the ticket. Null if it isn't there. */
+/** Remembers an account, and the key that shows it to its owner. */
+export function setAccount(account, key) {
+  keep("account", account);
+  keep("key", key);
+}
+
+/** Finds the account, by the ticket or else by its address. Null if it isn't there. */
 export async function findOwn() {
-  const [account, ticket] = [recall("account"), recall("ticket")];
-  const query = account ? `account=${account}` : `ticket=${ticket}`;
-  const found = await api("GET", `/api/account?${query}`);
-  if (found.error) return found;
-  keep("account", found.account?.account ?? "");
-  if (found.account) keep("ticket", "");
+  const asked = Object.fromEntries(["account", "key", "ticket"].map((name) => [name, recall(name)]));
+  const found = await api("POST", "/api/account", JSON.stringify(asked));
+  if (found.error || recall("account") !== asked.account) return found;
+  setAccount(found.account?.account ?? "", found.key ?? asked.key);
+  if (found.key) keep("ticket", "");
   return found;
 }
 
@@ -58,8 +66,8 @@ export async function findOwn() {
  * mailto: link would open whatever mail program the device has set.
  */
 export function gmailLink(to, subject) {
-  if (!recall("account") && !recall("ticket")) keep("ticket", `ticket-${random(26)}`);
-  const text = recall("account")
+  if (!recall("key") && !recall("ticket")) keep("ticket", `ticket-${random(26)}`);
+  const text = recall("key")
     ? ""
     : "Send this email as it is. The line below shows your account in the browser where you " +
       `started.\n\n${recall("ticket")}`;
