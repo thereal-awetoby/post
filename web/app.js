@@ -26,7 +26,7 @@ const PATIENCE = 300_000;
 const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** What the three buttons write, in the order that a new visitor tries them. */
 const ACTIONS = [
-  ["Balance", "sync", "Balance"],
+  ["Check balance", "sync", "Balance"],
   ["Send", "out", "Send 5 USDC to tunde@practice.test"],
   ["Lend", "lend", "Lend 100 USDC for 30 days at 3%"],
 ];
@@ -358,12 +358,12 @@ function showAccount(account, old) {
 
 /** The newest offer or loan in one line, with how many more there are. */
 function standing([newest, ...others]) {
-  if (!newest) return "";
+  if (!newest) return "No open offers or active loans.";
   const { amount, rate, closing, loan } = newest;
-  const more = others.length ? `, and ${others.length} more` : "";
-  if (loan) return `${amount} lent at ${percent(rate)}${more}`;
-  if (closing) return `${amount} in the round that just closed${more}`;
-  return `${amount} on offer at ${percent(rate)}${more}`;
+  const more = others.length ? `, plus ${others.length} more` : "";
+  if (loan) return `${amount} USDC lent at ${percent(rate)} per year${more}`;
+  if (closing) return `${amount} USDC in the round that just closed${more}`;
+  return `${amount} USDC on offer at ${percent(rate)} or more per year${more}`;
 }
 
 /** Counts an amount up or down to its new value. */
@@ -397,7 +397,9 @@ function showOverview(now) {
   if (isOwn && !ownAccount) prepareFirst();
   askWhose();
   if ($("practice-note").childNodes.length) return;
-  $("practice-note").append("We made this practice address for you, with test dollars.");
+  $("practice-note").append(
+    "Practice account: test USDC only. The lending round uses an automated test borrower.",
+  );
   if (now.email) {
     $("practice-note").append(button("Use my own Gmail", () => choose(true), "button quiet"));
   }

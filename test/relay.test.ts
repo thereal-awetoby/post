@@ -116,6 +116,8 @@ test("doesn't bother Stellar with a payment that can't work", async () => {
   const { handle, calls } = relay({ read: order("Send", TUNDE, 50_000_000n), balance: 1n });
   const [answer] = await handle(write("Send 5 USDC to tunde@mail.test"));
   assert.match(answer.subject, /^You only have/);
+  assert.match(answer.text.join(" "), /available/);
+  assert.equal(answer.actions[0].subject, "Balance");
   assert.deepEqual(calls, []);
 });
 
@@ -123,6 +125,18 @@ test("explains a refusal, but stays quiet about an email it saw before", async (
   const [answer] = await relay({ read: 120 }).handle(write("Hello"));
   assert.equal(answer.subject, "I couldn't read that");
   assert.deepEqual(await relay({ read: 111 }).handle(write("Balance")), []);
+});
+
+test("explains why a borrowing email cannot be used", async () => {
+  const [answer] = await relay({ read: 120 }).handle(
+    write("Borrow 100 USDC for 30 days at 2.7%"),
+  );
+  assert.equal(answer.subject, "Borrowing is not available through Post email yet");
+  assert.match(answer.text.join(" "), /Balance, Send, Lend, Cancel and Confirm/);
+  assert.deepEqual(
+    answer.actions.map(({ subject }) => subject),
+    ["Balance", "Lend 100 USDC for 30 days at 3%"],
+  );
 });
 
 test("doesn't look at accounts that aren't ours", async () => {
