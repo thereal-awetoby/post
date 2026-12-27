@@ -129,11 +129,11 @@ export const offered = (
 ): Body => ({
   subject: `Your ${dollars(amount)} USDC is in the next round`,
   text: [
-    `You offered it for ${days} days at ${percent(minRate)} or more.`,
-    `The round closes in ${duration(closesIn)}. Everyone in it gets the same rate, ` +
-      "and we'll tell you the result.",
+    `You offered ${dollars(amount)} USDC to lend for ${days} days at ${percent(minRate)} or more per year.`,
+    `This is a lending offer, not a borrowing request. The round closes in ${duration(closesIn)}. ` +
+      "Matched offers receive the same rate; unmatched USDC is returned.",
   ],
-  actions: [{ label: "Take it back", subject: "Cancel", until: Date.now() + closesIn * 1000 }],
+  actions: [{ label: "Cancel my offer", subject: "Cancel", until: Date.now() + closesIn * 1000 }],
   hash,
 });
 
@@ -155,6 +155,7 @@ export const lent = (
 ): Body => ({
   subject: `Lent ${dollars(amount)} USDC at ${percent(rate)}`,
   text: [
+    `Your lending offer matched. You lent ${dollars(amount)} USDC at ${percent(rate)} per year.`,
     `You get ${dollars(back)} USDC back in ${duration(dueIn)}.` +
       (dueIn < days * 86_400 ? " Days are short on this test network." : ""),
     ...(unused > 0n ? [`${dollars(unused)} USDC wasn't needed and is back in your account.`] : []),
@@ -216,8 +217,11 @@ export function line(entry: Entry, account: string, nameOf: (account: string) =>
 
 export const tooMuch = (balance: bigint): Body => ({
   subject: `You only have ${dollars(balance)} USDC`,
-  text: ["That's not enough for this, so nothing was moved."],
-  actions: [],
+  text: [
+    `You have ${dollars(balance)} USDC available. The amount in your email is too large.`,
+    "No money was moved. Check Balance, then choose an amount within your available balance.",
+  ],
+  actions: [BALANCE],
 });
 
 export const nothingHeld = (): Body => ({
@@ -277,6 +281,16 @@ export function refusal(codes: number[], line = ""): Body | null {
   };
   const code = codes.find((code) => code in reasons);
   if (code === undefined) return null;
+  if (code === 120 && /\bborrow\b/i.test(line)) {
+    return {
+      subject: "Borrowing is not available through Post email yet",
+      text: [
+        "Post currently accepts Balance, Send, Lend, Cancel and Confirm.",
+        "You can check your available USDC with Balance, or make a Lend offer. No money was moved.",
+      ],
+      actions: [BALANCE, LEND],
+    };
+  }
   const guess = code === 120 ? meant(line) : null;
   if (guess && guess !== line) {
     return {

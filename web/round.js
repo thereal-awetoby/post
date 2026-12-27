@@ -56,17 +56,21 @@ export function showRound(overview, account) {
 
   const mine = ({ who }) => who === account?.account;
   const name = (bid) =>
-    mine(bid) ? "You" : bid.who === house ? "Test borrower" : `Another ${bid.kind}er`;
+    mine(bid)
+      ? "You"
+      : bid.who === house
+        ? "Automated test borrower"
+        : `Another ${bid.kind}er`;
   const wants = (bid) => {
-    const verb = (bid.kind === "lend" ? "lend" : "pay") + (mine(bid) ? "" : "s");
+    const amount = `${bid.amount} USDC`;
     return bid.kind === "lend"
-      ? `${verb} ${bid.amount} at ${percent(bid.rate)} or more`
-      : `${verb} up to ${percent(bid.rate)} for ${bid.amount}`;
+      ? `${amount} offered at ${percent(bid.rate)} or more per year`
+      : `${amount} requested at up to ${percent(bid.rate)} per year`;
   };
   $("round").innerHTML = dial(shown, top, rate, lastRate);
   $("round").append(tag("p", closesIn(), "closing"));
   // The app has a place of its own for the offers.
-  if ($("offers")) return showOffers(shown, hidden, { mine, name });
+  if ($("offers")) return showOffers(shown, hidden, { mine, name, lends, borrows, rate });
   $("round").append(
     tag("ul", [
       ...shown.map((bid) => tag("li", [tag("b", name(bid)), ` ${wants(bid)}`], bid.kind)),
@@ -77,21 +81,22 @@ export function showRound(overview, account) {
   );
 }
 
-function showOffers(shown, hidden, { mine, name }) {
-  const rows = shown.map((bid) =>
-    tag(
+function showOffers(shown, hidden, { mine, name, lends, borrows, rate }) {
+  const rows = shown.map((bid) => {
+    const rateLabel =
+      bid.kind === "lend"
+        ? `Minimum yearly rate: ${percent(bid.rate)}`
+        : `Maximum yearly rate: ${percent(bid.rate)}`;
+    return tag(
       "li",
-      [
-        tag("b", name(bid)),
-        tag("span", bid.kind === "lend" ? `${percent(bid.rate)} or more` : `Up to ${percent(bid.rate)}`),
-        tag("strong", bid.amount),
-      ],
+      [tag("b", name(bid)), tag("span", rateLabel), tag("strong", `${bid.amount} USDC`)],
       `${bid.kind}${mine(bid) ? " mine" : ""}`,
-    ),
-  );
-  if (hidden > 0) rows.push(tag("li", `And ${hidden} more`, "more"));
-  if (!shown.length) rows.push(tag("li", "Nobody yet. Yours can be the first.", "more"));
+    );
+  });
+  if (hidden > 0) rows.push(tag("li", `And ${hidden} more offer${hidden === 1 ? "" : "s"}`, "more"));
   $("offers").replaceChildren(...rows);
+  const explanation = $("round-explanation");
+  if (explanation) explanation.textContent = explain(lends, borrows, rate);
 }
 
 function choice(days, pressed) {
@@ -101,13 +106,13 @@ function choice(days, pressed) {
 }
 
 function explain(lends, borrows, rate) {
-  const rule = "When the round closes, everyone in it gets the same rate.";
-  if (rate !== null) return rule;
-  if (lends.length && borrows.length) return `The two sides are too far apart so far. ${rule}`;
-  if (lends.length) return `Waiting for a borrower. ${rule}`;
-  return (
-    "Lenders name the lowest rate they accept, borrowers the highest they would pay. " + rule
-  );
+  const rule = "Matched offers receive the same rate at round close; unmatched offers are returned.";
+  if (rate !== null) return `If the round closed now, the rate would be ${percent(rate)} per year. ${rule}`;
+  if (lends.length && borrows.length)
+    return `No match yet: the current rates do not overlap. ${rule}`;
+  if (lends.length) return `Waiting for a compatible borrower. ${rule}`;
+  if (borrows.length) return `Waiting for a lender. ${rule}`;
+  return `No offers yet. Lenders choose a minimum yearly rate; borrowers choose a maximum. ${rule}`;
 }
 
 function dial(bids, top, rate, lastRate) {
