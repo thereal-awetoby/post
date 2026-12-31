@@ -31,7 +31,8 @@ It runs on Stellar's test network.
 
 **Live, with nothing to install:** [the app](https://post.asgaya.org/app) gives you an address for
 practice and 200 test dollars. To use your own Gmail, pick **My Gmail** there, or write to
-pay@post.asgaya.org with the subject `Balance`. The answer takes about 20 seconds.
+pay@post.asgaya.org with the subject `Balance`. The answer takes about 20 seconds. If none comes, the
+100 emails a day of our mail plan are used up, and the practice inbox works the same way.
 
 **On your machine,** you need Node 22.18 or later, and nothing else: no keys, no wallet and no
 environment variables.
@@ -330,3 +331,8 @@ public domain. The statues in the hall are scans of real ones: Athena and Penelo
 [Geoffrey Marchal](https://sketchfab.com/geoffreymarchal)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The typeface is Host Grotesk, under the
 [Open Font License](web/font/LICENSE).
+
+## License
+
+The code is under the [MIT license](LICENSE). The pictures and the font keep the licenses named above
+and in [`web/font`](web/font/LICENSE).
