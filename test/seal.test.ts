@@ -13,6 +13,7 @@ import {
   type Codes,
   commitment,
   ownCode,
+  sealedIn,
   Sealer,
   toInputs,
   toScVal,
@@ -164,4 +165,22 @@ test("seals a letter once, and leaves the addresses out", async () => {
   assert.doesNotMatch(shown, /ada|tunde/i);
   assert.equal(rest.domain, "mail.test");
   assert.deepEqual(rest.request[2], 500);
+});
+
+test("finds a letter again in the call that it was used for", async () => {
+  const subjects = [
+    "Send 5 USDC to tunde@mail.test",
+    `Send 5 USDC to ${WALLET}`,
+    "Lend 100 USDC for 30 days at 3%",
+    "Confirm 0123456789abcdef",
+    "Cancel",
+  ];
+  for (const subject of subjects) {
+    const letter = await read(write(subject));
+    const approval = scValToNative(await letter.approval());
+    assert.deepEqual(sealedIn({ name: "transfer", args: ["CADA"], approval }), letter.sealed);
+    assert.deepEqual(sealedIn({ name: "hold", args: [approval, Buffer.alloc(32)] }), letter.sealed);
+  }
+  assert.equal(sealedIn({ name: "transfer", args: ["CADA"] }), null);
+  assert.equal(sealedIn({ name: "open", args: [Buffer.alloc(32)] }), null);
 });

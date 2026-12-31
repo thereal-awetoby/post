@@ -59,7 +59,7 @@ export class History {
       .filter((entry) => entry.what !== "held" || isWaiting(entry, account, all))
       .slice(-SHOWN)
       .reverse()
-      .map((entry) => line(entry, account, nameOf));
+      .map((entry) => line(entry, account, nameOf, letterOf(entry, all)));
   }
 
   /** Every offer to lend, the oldest first. */
@@ -138,14 +138,24 @@ export class History {
   }
 }
 
-/** A code works for an hour, and once. */
+/** Whether a payment is the one that waited. A code works for an hour. */
+const isMade = (paid: Entry, held: Entry) =>
+  paid.what === "paid" &&
+  held.what === "held" &&
+  paid.from === held.from &&
+  paid.to === held.to &&
+  paid.amount === held.amount &&
+  paid.id > held.id &&
+  paid.time - held.time < HOUR;
+
 const isWaiting = (held: Entry, account: string, all: Entry[]) =>
   held.from === account &&
   Date.now() - held.time < HOUR &&
-  !all.some(
-    ({ what, to, amount, id }) =>
-      what === "paid" && to === held.to && amount === held.amount && id > held.id,
-  );
+  !all.some((entry) => isMade(entry, held));
+
+/** Where the email went that asked for this. A payment that waited was confirmed with another. */
+const letterOf = (entry: Entry, all: Entry[]) =>
+  (all.findLast((held) => isMade(entry, held)) ?? entry).hash;
 
 /** Null for a row that isn't whole, as when the disk was full. Stellar still has what it said. */
 function parse(row: string): Entry | null {

@@ -137,7 +137,7 @@ function page({ subject, text, actions: next, hash, time, about }, later) {
   close.setAttribute("aria-label", "Close");
   const parts = [close, tag("h3", subject.replace(/\b[GC][A-Z2-7]{55}\b/, short))];
   if (hash) parts.splice(1, 0, postmark(hash, time));
-  if (about) parts.push(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
+  if (about?.original) parts.push(tag("p", `You wrote: ${brief(about.subject)}`, "about"));
   parts.push(...text.map((line) => tag("p", line)));
 
   const choices = tag("div", "", "actions");
@@ -150,7 +150,8 @@ function page({ subject, text, actions: next, hash, time, about }, later) {
     choices.append(element);
   }
   if (about) {
-    choices.append(button("What Stellar saw", () => actions.inspect(about), "button quiet"));
+    const look = () => actions.inspect({ hash, ...about });
+    choices.append(button("What Stellar saw", look, "button quiet"));
   } else if (hash) {
     const proof = link("See it on Stellar", `${EXPLORER}/tx/${hash}`);
     proof.className = "button quiet";

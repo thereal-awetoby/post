@@ -8,7 +8,17 @@ import { poseidon2Hash } from "@zkpassport/poseidon2";
 import { sha256, USD } from "./deploy.ts";
 import type { Email, Letter, Order, Reader } from "./letter.ts";
 import type { Prover } from "./prover.ts";
-import { address, bytes, record, Refused, type Stellar, u32, u64, variant } from "./stellar.ts";
+import {
+  address,
+  bytes,
+  type Call,
+  record,
+  Refused,
+  type Stellar,
+  u32,
+  u64,
+  variant,
+} from "./stellar.ts";
 
 /** What the ledger gets to see, as in the mail contract. Bytes are in hex. */
 export interface Sealed {
@@ -228,6 +238,34 @@ export function toScVal(letter: Sealed): xdr.ScVal {
     }),
   );
 }
+
+/** Finds the letter in a call that is on the ledger: it approved the call, or was handed over. */
+export function sealedIn({ args, approval }: Call): Sealed | null {
+  const [kind, letter] = approval ?? args[0] ?? [];
+  if (kind !== "Sealed") return null;
+  const { proof, key, domain, signed_at, name, id, request } = letter;
+  return {
+    proof: inHex(proof),
+    key: inHex(key),
+    domain: inText(domain),
+    signed_at: Number(signed_at),
+    name: inHex(name),
+    id: inHex(id),
+    request: plain(request),
+  };
+}
+
+/** Bytes become hex, except for the name of a mail provider. */
+function plain(request: any[]): Request {
+  const [kind, first, cents] = request;
+  if (kind === "Confirm") return [kind, inHex(first)];
+  if (kind !== "Send" || first[0] !== "Email") return request as Request;
+  const [type, to, domain] = first;
+  return [kind, [type, inHex(to), inText(domain)], cents];
+}
+
+const inHex = (value: Uint8Array) => Buffer.from(value).toString("hex");
+const inText = (value: Uint8Array) => Buffer.from(value).toString();
 
 function requestToScVal(request: Request): xdr.ScVal {
   switch (request[0]) {

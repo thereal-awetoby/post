@@ -17,7 +17,7 @@ import {
   setAccount,
   takeFromAddress,
 } from "./own.js";
-import { preview, setUpTricks, showEmail, turn } from "./proof.js";
+import { clear, isEmpty, preview, setUpTricks, showEmail, turn } from "./proof.js";
 import { showRound, showTime } from "./round.js";
 
 const REFRESH = 5_000;
@@ -26,7 +26,7 @@ const PATIENCE = 300_000;
 const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** What the three buttons write, in the order that a new visitor tries them. */
 const ACTIONS = [
-  ["Check balance", "sync", "Balance"],
+  ["Balance", "sync", "Balance"],
   ["Send", "out", "Send 5 USDC to tunde@practice.test"],
   ["Lend", "lend", "Lend 100 USDC for 30 days at 3%"],
 ];
@@ -36,6 +36,8 @@ const flights = createFlights(document.body, star, flash);
 const guest = guestAddress();
 let overview = null;
 let mailbox = { letters: [], account: lastSeen("practice") };
+/** What we have read back from Stellar, by transaction. */
+const sealed = new Map();
 let waiting = false;
 /** Until when an email from Gmail could still arrive, and what we wrote for it. */
 let awaited = 0;
@@ -104,6 +106,7 @@ function showView() {
   }
   scrollTo(0, 0);
   askWhose();
+  showLatest();
 }
 
 /** A random address, kept in this browser. */
@@ -124,6 +127,7 @@ function choose(own) {
   ownAccount = lastSeen("own");
   keep("whose", own ? "own" : "practice");
   document.body.classList.remove("reading");
+  clear();
   showWhose();
   suggest();
   refresh(true);
@@ -164,9 +168,13 @@ function showWhose() {
 }
 
 /** Letters in the practice inbox, or what happened in your own account. */
+function shownLetters() {
+  return isOwn ? ownAccount?.recent ?? [] : mailbox.letters;
+}
+
 function showList(how) {
-  const letters = isOwn ? ownAccount?.recent ?? [] : mailbox.letters;
-  showLetters(letters, { send, inspect }, how);
+  showLetters(shownLetters(), { send, inspect }, how);
+  showLatest();
 }
 
 function waitForEmail(time) {
@@ -298,15 +306,36 @@ function showMailbox(box, how = {}) {
   showList(how);
   showAccount(box.account, how.first);
   if (overview) showRound(overview, box.account);
-  const answer = arrived.find(({ about }) => about);
-  if (answer) showEmail(answer.about);
+  const answer = arrived.find(({ about }) => about?.original);
+  if (answer) showEmail({ hash: answer.hash, ...answer.about });
 }
 
 /** Shows an earlier email next to what became of it on Stellar. */
-function inspect(about) {
-  showEmail(about);
+async function inspect(about) {
   turn("stellar");
   location.hash = "stellar";
+  showEmail(await withSealed(about));
+}
+
+/** Whoever opens the page about Stellar sees the newest email that got there. */
+async function showLatest() {
+  if (!isEmpty || !overview || document.body.dataset.open !== "stellar") return;
+  const own = isOwn;
+  const last = shownLetters().find(({ about }) => about?.letter || about?.sealed);
+  if (!last) return;
+  const email = await withSealed({ hash: last.hash, ...last.about });
+  if (isEmpty && own === isOwn) showEmail(email);
+}
+
+/** Emails from before come without the letter that Stellar got, but Stellar still has it. */
+async function withSealed(about) {
+  const { letter, ...email } = about;
+  if (!letter) return about;
+  if (!sealed.has(letter)) {
+    const found = await api("GET", `/api/letter?hash=${letter}`);
+    if (!found.error) sealed.set(letter, found.sealed);
+  }
+  return { ...email, to: overview.payTo, sealed: sealed.get(letter) ?? null, hash: letter };
 }
 
 function isDone(step) {
@@ -358,7 +387,7 @@ function showAccount(account, old) {
 
 /** The newest offer or loan in one line, with how many more there are. */
 function standing([newest, ...others]) {
-  if (!newest) return "No open offers or active loans.";
+  if (!newest) return "Nothing on offer or lent out";
   const { amount, rate, closing, loan } = newest;
   const more = others.length ? `, plus ${others.length} more` : "";
   if (loan) return `${amount} USDC lent at ${percent(rate)} per year${more}`;

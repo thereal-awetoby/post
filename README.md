@@ -27,12 +27,14 @@ published on Stellar for other contracts to read. Loans are covered by tokenized
 
 It runs on Stellar's test network.
 
-## Try it
+## How to run
 
-[The app](https://post.asgaya.org/app) gives you an address for practice and 200 test dollars. Real
-email works the same way: write to pay@post.asgaya.org.
+**Live, with nothing to install:** [the app](https://post.asgaya.org/app) gives you an address for
+practice and 200 test dollars. To use your own Gmail, pick **My Gmail** there, or write to
+pay@post.asgaya.org with the subject `Balance`. The answer takes about 20 seconds.
 
-To run it yourself, you need Node 22.18 or later, and nothing else.
+**On your machine,** you need Node 22.18 or later, and nothing else: no keys, no wallet and no
+environment variables.
 
 ```
 npm install
@@ -58,7 +60,8 @@ npm start
 
 Open http://localhost:3000/app. A letter shows how far each email has come: signed, sealed, checked,
 on the ledger. "On Stellar" shows an email next to what went on the ledger, and lets you cheat: add a
-zero, change the sender, or use it twice. The answers come from the contract.
+zero, change the sender, or use it twice. The answers come from the contract. For your own Gmail, the
+sealed letter is read back from its transaction.
 
 ## Who it's for
 

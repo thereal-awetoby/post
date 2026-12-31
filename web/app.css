@@ -197,12 +197,6 @@ nav span {
   font-size: 0.875rem;
 }
 
-#balance-label span {
-  display: block;
-  margin-top: 0.125rem;
-  font-size: 0.8125rem;
-}
-
 /* Whose account it is: the practice one, or your own. */
 #whose {
   display: grid;
@@ -937,26 +931,22 @@ main {
   display: none;
 }
 
+#kept {
+  margin-top: 1.5rem;
+  color: var(--faded);
+  font-size: 0.875rem;
+}
+
 .round-note {
   margin-top: 0.75rem;
   color: var(--faded);
   font-size: 0.9375rem;
 }
 
-.round-note strong {
-  color: var(--ink);
-}
-
 #offers {
   display: grid;
   gap: 0.875rem;
   margin-top: 0.875rem;
-}
-
-#round-explanation {
-  margin-top: 0.875rem;
-  color: var(--faded);
-  font-size: 0.9375rem;
 }
 
 #offers li {

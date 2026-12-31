@@ -83,20 +83,16 @@ export function showRound(overview, account) {
 
 function showOffers(shown, hidden, { mine, name, lends, borrows, rate }) {
   const rows = shown.map((bid) => {
-    const rateLabel =
-      bid.kind === "lend"
-        ? `Minimum yearly rate: ${percent(bid.rate)}`
-        : `Maximum yearly rate: ${percent(bid.rate)}`;
+    const limit = `At ${bid.kind === "lend" ? "least" : "most"} ${percent(bid.rate)} a year`;
     return tag(
       "li",
-      [tag("b", name(bid)), tag("span", rateLabel), tag("strong", `${bid.amount} USDC`)],
+      [tag("b", name(bid)), tag("span", limit), tag("strong", `${bid.amount} USDC`)],
       `${bid.kind}${mine(bid) ? " mine" : ""}`,
     );
   });
   if (hidden > 0) rows.push(tag("li", `And ${hidden} more offer${hidden === 1 ? "" : "s"}`, "more"));
   $("offers").replaceChildren(...rows);
-  const explanation = $("round-explanation");
-  if (explanation) explanation.textContent = explain(lends, borrows, rate);
+  $("round-explanation").textContent = explain(lends, borrows, rate);
 }
 
 function choice(days, pressed) {
@@ -106,13 +102,14 @@ function choice(days, pressed) {
 }
 
 function explain(lends, borrows, rate) {
-  const rule = "Matched offers receive the same rate at round close; unmatched offers are returned.";
-  if (rate !== null) return `If the round closed now, the rate would be ${percent(rate)} per year. ${rule}`;
-  if (lends.length && borrows.length)
-    return `No match yet: the current rates do not overlap. ${rule}`;
-  if (lends.length) return `Waiting for a compatible borrower. ${rule}`;
+  const rule = "Everyone who matches gets the same rate, and the rest goes back.";
+  if (rate !== null) return `If the round closed now, the rate would be ${percent(rate)}. ${rule}`;
+  if (lends.length && borrows.length) {
+    return `No match yet: lenders ask for more than borrowers pay. ${rule}`;
+  }
+  if (lends.length) return `Waiting for a borrower. ${rule}`;
   if (borrows.length) return `Waiting for a lender. ${rule}`;
-  return `No offers yet. Lenders choose a minimum yearly rate; borrowers choose a maximum. ${rule}`;
+  return `No offers yet. Yours can be the first. ${rule}`;
 }
 
 function dial(bids, top, rate, lastRate) {

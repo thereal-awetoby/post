@@ -29,8 +29,11 @@ const STYLE = {
   foot: "max-width:520px;margin:16px auto 0;padding:0 28px;color:#62646c;font-size:13px",
 };
 
-/** The wax seal, for letters about something that happened on Stellar. */
-const SEAL = { filename: "seal.webp", path: "web/art/seal-small.webp", cid: "seal" };
+/**
+ * The wax seal, for letters about something that happened on Stellar. Gmail turns
+ * what is transparent in a WebP black, but not in a PNG.
+ */
+const SEAL = { filename: "seal.png", path: "web/art/seal-small.png", cid: "seal" };
 
 /**
  * An email as text and as HTML. Its actions become ready-made emails. `site` is

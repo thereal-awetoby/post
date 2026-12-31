@@ -19,7 +19,7 @@ import { Provider } from "./provider.ts";
 import { Relay } from "./relay.ts";
 import { Resend } from "./resend.ts";
 import { Rounds } from "./rounds.ts";
-import { allCodes, Sealer, toScVal } from "./seal.ts";
+import { allCodes, sealedIn, Sealer, toScVal } from "./seal.ts";
 import { Stellar } from "./stellar.ts";
 import { Store } from "./store.ts";
 import { Tickets } from "./tickets.ts";
@@ -80,6 +80,7 @@ const practice = new Practice(provider, relay, deployment.payTo, (account) =>
 );
 const tickets = new Tickets(env.ACCOUNT_SECRET ?? "");
 const tries = new Limit(600, 600);
+const looks = new Limit(3_000, 3_000);
 /** Real email works once one of these is set up: our own domain, or a Gmail account. */
 const resend = env.RESEND_API_KEY
   ? new Resend(env.RESEND_API_KEY, env.RESEND_WEBHOOK_SECRET ?? "", deployment.payTo)
@@ -144,6 +145,15 @@ const routes: Record<string, Route> = {
       response.write(`${JSON.stringify({ step })}\n`);
     });
     return practice.read(String(address), Number(after));
+  },
+
+  /** What is left of an email on Stellar, by its transaction. */
+  "GET /api/letter": async (_, { searchParams: query }) => {
+    const hash = query.get("hash") ?? "";
+    if (!/^[0-9a-f]{64}$/.test(hash)) throw new Refusal("That isn't a transaction.");
+    looks.count("anyone");
+    const call = await stellar.callIn(hash);
+    return { sealed: call && sealedIn(call) };
   },
 
   /** Asks the mail contract about a sealed letter, whatever became of it. */
