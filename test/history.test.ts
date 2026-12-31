@@ -69,6 +69,22 @@ test("names nobody to those who only know the account", async () => {
   assert.equal(subject.of(ADA)[0].subject, "Sent 5.00 USDC to CTUNDE");
 });
 
+test("knows which transaction has the email that asked for something", async () => {
+  const about = async (...events: Parameters<typeof ledger>) => {
+    const subject = history(ledger(...events).stellar);
+    await subject.read();
+    return [ADA, TUNDE].map((account) => subject.of(account, nameOf)[0]?.about);
+  };
+  const [from, subject] = ["ada@mail.test", "Send 5 USDC to tunde@mail.test"];
+  assert.deepEqual(await about(paid), [{ from, subject, letter: "pay" }, undefined]);
+  assert.deepEqual(await about(held), [{ from, subject, letter: "hold" }, undefined]);
+  // The confirm email made this payment, but the first one said what to pay.
+  assert.deepEqual(await about(held, paid), [{ from, subject, letter: "hold" }, undefined]);
+  const [lent] = await about(offered);
+  assert.deepEqual(lent, { from, subject: "Lend 100 USDC for 30 days at 3%", letter: "lend" });
+  assert.deepEqual(await about(opened), [undefined, undefined]);
+});
+
 test("shows a payment that waits for its confirm email until it is made", async () => {
   const waiting = history(ledger(opened, held).stellar);
   await waiting.read();

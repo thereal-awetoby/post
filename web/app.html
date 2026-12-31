@@ -103,9 +103,7 @@
           <button type="button" value="practice">Practice</button>
           <button type="button" value="own">My Gmail</button>
         </div>
-        <p id="balance-label">
-          Available USDC <span>to send or offer to lend</span>
-        </p>
+        <p id="balance-label">Available to send or lend</p>
         <p id="amount">
           <span>0.00</span><img src="/art/usdc.svg" width="32" height="32" alt="USDC" />
         </p>
@@ -211,12 +209,8 @@
           <div id="round"></div>
         </div>
         <div class="side">
-          <form id="offer" class="card" aria-describedby="offer-explainer">
+          <form id="offer" class="card">
             <h2 id="lending-title">Offer to lend USDC</h2>
-            <p id="offer-explainer">
-              You are offering your USDC to borrowers, not borrowing it. The rate is the minimum
-              yearly rate you accept.
-            </p>
             <p class="sentence">
               Lend
               <input
@@ -247,24 +241,19 @@
               />%
             </p>
             <p>
-              If nobody matches, your USDC comes back. You can cancel your offer before the round
-              closes.
+              That is the lowest yearly rate you accept. If nobody borrows at it, your USDC comes
+              back.
             </p>
             <button class="button">Send lending offer</button>
             <p id="offer-answer" role="status"></p>
           </form>
           <div class="card">
             <h2>Offers in this round</h2>
-            <p class="round-note">
-              These are offers, not direct loans. Lenders choose a minimum yearly rate; borrowers
-              choose a maximum. Offers can match partially when the round closes.
-            </p>
-            <p class="round-note demo-note">
-              <strong>Testnet demo:</strong> the borrower is automated. Borrowing is not available
-              in this app yet.
-            </p>
             <ul id="offers"></ul>
-            <p id="round-explanation" class="round-rule"></p>
+            <p id="round-explanation" class="round-note"></p>
+            <p class="round-note">
+              On this test network the borrower is automated. You can't borrow in the app yet.
+            </p>
           </div>
         </div>
       </section>
@@ -279,6 +268,7 @@
           <div class="mailcard">
             <h3>Your email</h3>
             <dl id="original"></dl>
+            <p id="kept" hidden>We don't keep your emails. This is what we know from Stellar.</p>
           </div>
           <div class="mailcard sealed" id="letter">
             <h3>On Stellar</h3>

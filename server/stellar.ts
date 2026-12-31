@@ -36,6 +36,14 @@ export interface Report {
   value: any;
 }
 
+/** A call that is on the ledger. */
+export interface Call {
+  name: string;
+  args: any[];
+  /** What an account gave in place of a signature, if one had to approve the call. */
+  approval?: any;
+}
+
 /** A contract refused a call, or would. */
 export class Refused extends Error {
   /** The error numbers, from the innermost call out. Each contract has its own range. */
@@ -127,8 +135,8 @@ export class Stellar {
     }
   }
 
-  /** The contract function that a transaction called. Null if Stellar's servers forgot it. */
-  async callIn(hash: string): Promise<{ name: string; args: any[] } | null> {
+  /** What a transaction called, and how. Null if Stellar's servers forgot it. */
+  async callIn(hash: string): Promise<Call | null> {
     // The server that answers may be a bit behind the one that told us about it.
     for (let tries = 0; tries < 10; tries++) {
       const found = await patiently(() => this.rpc.getTransaction(hash));
@@ -139,10 +147,15 @@ export class Stellar {
       const envelope = found.envelopeXdr;
       const body = envelope.type === "envelopeTypeTx" && envelope.v1.tx.operations[0].body;
       if (!body || body.type !== "invokeHostFunction") return null;
-      const { hostFunction } = body.invokeHostFunctionOp;
+      const { hostFunction, auth } = body.invokeHostFunctionOp;
       if (hostFunction.type !== "hostFunctionTypeInvokeContract") return null;
       const { functionName, args } = hostFunction.invokeContract;
-      return { name: String(functionName), args: args.map((arg) => scValToNative(arg)) };
+      const [approval] = auth.flatMap(({ credentials }) => signatureIn(credentials) ?? []);
+      return {
+        name: String(functionName),
+        args: args.map((arg) => scValToNative(arg)),
+        approval: approval && scValToNative(approval),
+      };
     }
     return null;
   }
@@ -281,6 +294,17 @@ export class Stellar {
       if (answer.latestLedger >= this.#ledger || tries === 20) return answer;
       await sleep(500);
     }
+  }
+}
+
+function signatureIn(credentials: xdr.SorobanCredentials): xdr.ScVal | null {
+  switch (credentials.type) {
+    case "sorobanCredentialsAddress":
+      return credentials.address.signature;
+    case "sorobanCredentialsAddressV2":
+      return credentials.addressV2.signature;
+    default:
+      return null;
   }
 }
 

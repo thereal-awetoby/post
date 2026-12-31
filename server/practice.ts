@@ -12,7 +12,7 @@ import type { Sealed } from "./seal.ts";
 export interface Letter extends Omit<Message, "to"> {
   time: number;
   /** The email this answers: its subject, its headers, and what the ledger saw. */
-  about?: { subject: string; original: string; sealed?: Sealed };
+  about?: { subject: string; original: string; sealed?: Sealed } | Line["about"];
 }
 
 type Holdings = ReturnType<Relay["holdings"]>;

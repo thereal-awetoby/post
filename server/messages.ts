@@ -32,6 +32,8 @@ type Body = Omit<Message, "to">;
 /** Something that happened in an account, told like the email about it. */
 export interface Line extends Body {
   time: number;
+  /** The email that asked for it, and the transaction that has what became of it. */
+  about?: { from: string; subject: string; letter: string };
 }
 
 /** 1234.5 dollars as "1,234.50". Rounds down, and never to nothing. */
@@ -178,11 +180,17 @@ export const repaid = (back: bigint, interest: bigint, hash: string): Body => ({
   hash,
 });
 
-/** What an entry means for one of the two accounts in it. */
-export function line(entry: Entry, account: string, nameOf: (account: string) => string): Line {
+/** What an entry means for one of the two accounts in it. `letter` is where its email went. */
+export function line(
+  entry: Entry,
+  account: string,
+  nameOf: (account: string) => string,
+  letter: string,
+): Line {
   const { what, time, from, to, days, rate, interest } = entry;
   const amount = dollars(entry.amount);
-  const about = (subject: string, text: string[] = [], actions: Action[] = []): Line => ({
+  const plain = amount.replace(/,|\.00$/g, "");
+  const tell = (subject: string, text: string[] = [], actions: Action[] = []): Line => ({
     subject,
     text,
     actions,
@@ -190,29 +198,42 @@ export function line(entry: Entry, account: string, nameOf: (account: string) =>
     // Nothing has happened yet while a payment waits.
     ...(what !== "held" && { hash: entry.hash }),
   });
+  const written = (subject: string) => ({ about: { from: nameOf(account), subject, letter } });
   const terms = `${days} days at ${percent(rate ?? 0)}`;
 
   switch (what) {
     case "opened":
-      return about(`You got ${amount} test dollars`, ["That opened your account."], [LEND]);
+      return tell(`You got ${amount} test dollars`, ["That opened your account."], [LEND]);
     case "held":
-      return about(`Confirm ${amount} USDC to ${nameOf(to)}`, [
-        "No money has moved yet. Tap Confirm in the email that we sent you, within an hour.",
-      ]);
+      return {
+        ...tell(`Confirm ${amount} USDC to ${nameOf(to)}`, [
+          "No money has moved yet. Tap Confirm in the email that we sent you, within an hour.",
+        ]),
+        ...written(`Send ${plain} USDC to ${nameOf(to)}`),
+      };
     case "offered":
-      return about(`Offered ${amount} USDC to lend`, [`For ${terms} or more.`]);
+      return {
+        ...tell(`Offered ${amount} USDC to lend`, [`For ${terms} or more.`]),
+        ...(days && written(`Lend ${plain} USDC for ${days} days at ${(rate ?? 0) / 100}%`)),
+      };
     case "cancelled":
-      return about(`Took back ${amount} USDC`, ["You cancelled your offer."], [LEND]);
+      return {
+        ...tell(`Took back ${amount} USDC`, ["You cancelled your offer."], [LEND]),
+        ...written("Cancel"),
+      };
     case "unused":
-      return about(`${amount} USDC came back`, [`Nobody borrowed it for ${terms}.`], [LEND]);
+      return tell(`${amount} USDC came back`, [`Nobody borrowed it for ${terms}.`], [LEND]);
     case "repaid": {
       const earned = interest && `You earned ${dollars(interest)} USDC in ${terms}.`;
-      return about(`${amount} USDC is back in your account`, earned ? [earned] : [], [AGAIN]);
+      return tell(`${amount} USDC is back in your account`, earned ? [earned] : [], [AGAIN]);
     }
   }
-  if (from !== account) return about(`${nameOf(from ?? "")} sent you ${amount} USDC`);
-  const again = `Send ${amount.replace(/,|\.00$/g, "")} USDC to ${nameOf(to)}`;
-  return about(`Sent ${amount} USDC to ${nameOf(to)}`, [], [{ label: "Send again", subject: again }]);
+  if (from !== account) return tell(`${nameOf(from ?? "")} sent you ${amount} USDC`);
+  const email = `Send ${plain} USDC to ${nameOf(to)}`;
+  return {
+    ...tell(`Sent ${amount} USDC to ${nameOf(to)}`, [], [{ label: "Send again", subject: email }]),
+    ...written(email),
+  };
 }
 
 export const tooMuch = (balance: bigint): Body => ({

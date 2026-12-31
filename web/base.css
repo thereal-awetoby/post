@@ -29,6 +29,11 @@ html {
   background: #000;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(120 124 134 / 0.45) transparent;
+}
+
 body {
   overflow-x: clip;
   background: #000;
